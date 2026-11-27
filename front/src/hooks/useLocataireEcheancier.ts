@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   getLocataireEcheancierApi,
   payerEcheancesLocataireApi,
+  initierPaiementLocataireApi,
   getLocataireHistoriqueApi,
   supprimerCompteLocataireApi,
   getAlerteEdlManquantApi,
@@ -26,6 +27,11 @@ export const usePayerEcheancesLocataire = () => {
     },
   });
 };
+
+export const useInitierPaiementMobileMoney = () =>
+  useMutation({
+    mutationFn: initierPaiementLocataireApi,
+  });
 
 export const useLocataireHistorique = () =>
   useQuery({

@@ -4,16 +4,14 @@ import { StatusCodes } from "http-status-codes";
 import {
   FORMULES_PREMIUM,
   type FormulePremium,
-  type ModePaiement,
-  type PaiementSimuleResult,
-  type ActivationPromotionResult,
 } from "../types/premium.types.js";
-import { emitTransactionStatus, fetchAndEmitStatsGlobales } from "./socket.service.js";
+import { createSasPayCheckoutSession, isSasPayConfigured } from "./sasPay.service.js";
+import { getFrontendBaseUrl } from "../config/external.js";
 
 /**
  * Système unique de mise en avant des annonces (fusion de l'ancien "premium" et
  * de l'ancien "promotion"). Un propriétaire ne peut mettre en avant une annonce
- * qu'en passant par une formule payante (avec simulation de paiement) et
+ * qu'en passant par une formule payante et
  * uniquement s'il reste une place disponible parmi les MAX_PLACES_MISE_EN_AVANT
  * annonces boostées simultanément affichées sur la page d'accueil.
  */
@@ -52,233 +50,10 @@ export const getPlacesDisponibles = async (excludeBienId?: string) => {
   };
 };
 
-/**
- * Vérifie qu'une place de mise en avant est disponible pour ce bien, sinon lève une
- * erreur explicite (avec la date de la prochaine libération) et notifie le propriétaire.
- * `bienId` est exclu du décompte s'il est déjà activement mis en avant (renouvellement).
- */
-export const assertPlaceDisponible = async (bienId: string, proprietaireId: string) => {
-  const { placesDisponibles, prochaineLiberation } = await getPlacesDisponibles(bienId);
-
-  if (placesDisponibles > 0) return;
-
-  const dateLisible = prochaineLiberation
-    ? new Date(prochaineLiberation).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })
-    : "prochainement";
-
-  const message = `Toutes les places de mise en avant sont occupées (${MAX_PLACES_MISE_EN_AVANT}/${MAX_PLACES_MISE_EN_AVANT}). Prochaine place disponible le ${dateLisible}.`;
-
-  try {
-    const { envoyerNotification } = await import("./notification.service.js");
-    const proprietaire = await prisma.proprietaire.findUnique({
-      where: { id: proprietaireId },
-      select: { telephone: true, email: true },
-    });
-    if (proprietaire) {
-      await envoyerNotification({
-        type: "ALERTE",
-        target: "owner",
-        telephone: proprietaire.telephone,
-        email: proprietaire.email,
-        sujet: "Mise en avant indisponible",
-        contenu: message,
-        proprietaireId,
-      });
-    }
-  } catch {
-    // notification non bloquante
-  }
-
-  throw new AppError(message, StatusCodes.CONFLICT);
-};
-
 // ─── Formules payantes ──────────────────────────────────────────────────────────
 
-const generateTransactionId = (): string => {
-  const timestamp = Date.now();
-  const random = Math.random().toString(36).substring(2, 10).toUpperCase();
-  return `SIM-${timestamp}-${random}`;
-};
-
 /**
- * Enregistre le cycle de mise en avant dans l'historique (utilisé par l'owner et l'admin).
- */
-const savePromotionToHistory = async (params: {
-  bienId: string;
-  proprietaireId: string;
-  transactionId: string;
-  formule: FormulePremium;
-  dateDebut: Date;
-  dateFin: Date;
-}) => {
-  const { bienId, proprietaireId, transactionId, formule, dateDebut, dateFin } = params;
-  return prisma.promotionHistory.create({
-    data: {
-      bienId,
-      proprietaireId,
-      transactionId,
-      formuleId: formule.id,
-      formuleNom: formule.nom,
-      dureeJours: formule.dureeJours,
-      montant: formule.prix,
-      dateDebut,
-      dateFin,
-      statut: "ACTIVE",
-    },
-  });
-};
-
-/**
- * Vérifie la place disponible, simule le paiement d'une formule et active la mise
- * en avant du bien (affichage prioritaire sur la page d'accueil).
- *
- * NOTE: Le paiement est une SIMULATION. Une fois l'API de paiement réelle intégrée
- * (Orange Money, Wave, etc.), seule cette étape devra être remplacée.
- */
-export const simulerPaiementEtActiverPromotion = async (
-  bienId: string,
-  proprietaireId: string,
-  formuleId: string,
-  modePaiement: ModePaiement
-): Promise<{
-  paiement: PaiementSimuleResult;
-  promotion: ActivationPromotionResult;
-}> => {
-  // 1. Vérifier que le bien existe et appartient au propriétaire
-  const bien = await prisma.bien.findFirst({
-    where: { id: bienId, proprietaireId },
-  });
-  if (!bien) {
-    throw new AppError("Bien introuvable ou non autorisé", StatusCodes.NOT_FOUND);
-  }
-
-  // 2. Vérifier que l'annonce est publiée
-  if (bien.statutAnnonce !== "PUBLIE") {
-    throw new AppError(
-      "Seules les annonces publiées peuvent être mises en avant",
-      StatusCodes.BAD_REQUEST
-    );
-  }
-
-  // 3. Vérifier que la formule existe (DB d'abord, puis fallback hardcoded)
-  let formule: FormulePremium | undefined;
-  const dbFormule = await prisma.formulePremium.findFirst({ where: { code: formuleId, actif: true } });
-  if (dbFormule) {
-    formule = {
-      id: dbFormule.code,
-      nom: dbFormule.nom,
-      dureeJours: dbFormule.dureeJours,
-      prix: dbFormule.prix,
-      accroche: dbFormule.accroche,
-      description: dbFormule.description,
-      idealPour: dbFormule.idealPour,
-      populer: dbFormule.populer,
-    };
-  } else {
-    formule = FORMULES_PREMIUM.find((f) => f.id === formuleId);
-  }
-  if (!formule) {
-    throw new AppError("Formule premium introuvable", StatusCodes.NOT_FOUND);
-  }
-
-  // 4. Vérifier qu'une place de mise en avant est disponible AVANT de débiter le propriétaire
-  await assertPlaceDisponible(bienId, proprietaireId);
-
-  // 5. SIMULATION DU PAIEMENT
-  const paiementResult: PaiementSimuleResult = {
-    success: true,
-    transactionId: generateTransactionId(),
-    montant: formule.prix,
-    modePaiement,
-    formule,
-    datePaiement: new Date(),
-    message: "Paiement effectué avec succès (simulation)",
-  };
-
-  // 6. Enregistrer la transaction dans l'historique des paiements
-  const transaction = await prisma.transaction.create({
-    data: {
-      proprietaireId,
-      type: "PAIEMENT_PREMIUM",
-      statut: "CONFIRME",
-      montant: formule.prix,
-      devise: "XOF",
-      modePaiement,
-      provider: modePaiement,
-      transactionId: paiementResult.transactionId,
-      bienId,
-      dateConfirmation: new Date(),
-      instructions: "Paiement simulation - Mise en avant d'annonce",
-      metadata: {
-        formuleId: formule.id,
-        formuleNom: formule.nom,
-        dureeJours: formule.dureeJours,
-      },
-    },
-  });
-
-  emitTransactionStatus({
-    transactionId: transaction.id,
-    proprietaireId,
-    statut: "CONFIRME",
-    montant: formule.prix,
-    type: "PAIEMENT_PREMIUM",
-    bienId,
-    updatedAt: new Date().toISOString(),
-  });
-  fetchAndEmitStatsGlobales().catch(() => null);
-
-  // 7. Activer la mise en avant du bien
-  const now = new Date();
-  const dateFin = new Date(now);
-  dateFin.setDate(dateFin.getDate() + formule.dureeJours);
-
-  const updated = await prisma.bien.update({
-    where: { id: bienId },
-    data: {
-      estMisEnAvant: true,
-      dateDebutPromotion: now,
-      dateFinPromotion: dateFin,
-      positionRotation: 0,
-      dernierAffichage: null,
-    },
-  });
-
-  const promotionResult: ActivationPromotionResult = {
-    success: true,
-    message: "Annonce mise en avant avec succès",
-    data: {
-      bienId: updated.id,
-      titre: bien.titre ?? undefined,
-      estMisEnAvant: updated.estMisEnAvant,
-      dateDebutPromotion: updated.dateDebutPromotion,
-      dateFinPromotion: updated.dateFinPromotion,
-      positionRotation: updated.positionRotation,
-    },
-  };
-
-  // 8. Enregistrer le cycle dans l'historique des mises en avant (owner + admin)
-  try {
-    await savePromotionToHistory({
-      bienId,
-      proprietaireId,
-      transactionId: paiementResult.transactionId,
-      formule,
-      dateDebut: now,
-      dateFin,
-    });
-  } catch (error) {
-    console.warn("[PREMIUM] Impossible d'enregistrer l'historique de mise en avant:", error);
-  }
-
-  return {
-    paiement: paiementResult,
-    promotion: promotionResult,
-  };
-};
-
-/**
- * Récupère les formules premium disponibles (DB d'abord, fallback hardcoded)
+ * Récupère les formules Premium actives, depuis la base ou la liste par défaut.
  */
 export const getFormulesPremium = async (): Promise<FormulePremium[]> => {
   const dbFormules = await prisma.formulePremium.findMany({ where: { actif: true }, orderBy: { ordre: "asc" } });
@@ -295,6 +70,120 @@ export const getFormulesPremium = async (): Promise<FormulePremium[]> => {
     }));
   }
   return FORMULES_PREMIUM;
+};
+
+export const initierPaiementPremium = async (params: {
+  bienId: string;
+  proprietaireId: string;
+  formuleId: string;
+}) => {
+  if (!isSasPayConfigured()) {
+    throw new AppError("Le paiement en ligne n'est pas configuré.", StatusCodes.SERVICE_UNAVAILABLE);
+  }
+
+  const [bien, proprietaire, formules] = await Promise.all([
+    prisma.bien.findFirst({
+      where: { id: params.bienId, proprietaireId: params.proprietaireId },
+      select: { id: true, titre: true, estMisEnAvant: true, dateFinPromotion: true },
+    }),
+    prisma.proprietaire.findUnique({
+      where: { id: params.proprietaireId },
+      select: { id: true, prenom: true, nom: true, email: true, telephone: true },
+    }),
+    getFormulesPremium(),
+  ]);
+
+  if (!bien) throw new AppError("Annonce introuvable ou non autorisée.", StatusCodes.NOT_FOUND);
+  if (!proprietaire) throw new AppError("Compte propriétaire introuvable.", StatusCodes.NOT_FOUND);
+  if (!proprietaire.email) {
+    throw new AppError("Ajoutez une adresse e-mail à votre profil avant de payer.", StatusCodes.BAD_REQUEST);
+  }
+  if (bien.estMisEnAvant && bien.dateFinPromotion && bien.dateFinPromotion > new Date()) {
+    throw new AppError("Cette annonce est déjà mise en avant.", StatusCodes.CONFLICT);
+  }
+
+  const formule = formules.find((item) => item.id === params.formuleId);
+  if (!formule) throw new AppError("Formule premium invalide.", StatusCodes.BAD_REQUEST);
+
+  const places = await getPlacesDisponibles();
+  if (places.placesDisponibles === 0) {
+    throw new AppError("Aucune place de mise en avant n'est disponible actuellement.", StatusCodes.CONFLICT);
+  }
+
+  const pending = await prisma.transaction.findFirst({
+    where: {
+      proprietaireId: params.proprietaireId,
+      bienId: params.bienId,
+      type: "PAIEMENT_PREMIUM",
+      provider: "SASPay",
+      statut: "EN_ATTENTE",
+    },
+    orderBy: { dateInitiation: "desc" },
+  });
+  const pendingMetadata = pending?.metadata && typeof pending.metadata === "object"
+    ? pending.metadata as Record<string, unknown>
+    : null;
+  const existingUrl = pendingMetadata?.formule_id === formule.id && typeof pendingMetadata.checkout_url === "string"
+    ? pendingMetadata.checkout_url
+    : null;
+  if (pending && existingUrl) return { transactionId: pending.id, checkoutUrl: existingUrl };
+  if (pending) {
+    throw new AppError("Un paiement de mise en avant est déjà en cours pour cette annonce.", StatusCodes.CONFLICT);
+  }
+
+  const transaction = await prisma.transaction.create({
+    data: {
+      proprietaireId: params.proprietaireId,
+      bienId: params.bienId,
+      type: "PAIEMENT_PREMIUM",
+      statut: "EN_ATTENTE",
+      montant: formule.prix,
+      devise: "XOF",
+      modePaiement: "SASPay",
+      provider: "SASPay",
+      note: `Mise en avant : ${formule.nom}`,
+      metadata: {
+        seek_transaction_id: "",
+        formule_id: formule.id,
+        formule_nom: formule.nom,
+        duree_jours: formule.dureeJours,
+      },
+    },
+  });
+
+  try {
+    const session = await createSasPayCheckoutSession({
+      amount: formule.prix,
+      email: proprietaire.email,
+      name: `${proprietaire.prenom} ${proprietaire.nom}`,
+      phone: proprietaire.telephone,
+      description: `Mise en avant de l'annonce ${bien.titre ?? bien.id}`,
+      returnUrl: `${getFrontendBaseUrl()}/owner/biens/${bien.id}?paiement=${transaction.id}`,
+      metadata: {
+        seek_transaction_id: transaction.id,
+        seek_payment_type: "premium",
+      },
+    });
+
+    await prisma.transaction.update({
+      where: { id: transaction.id },
+      data: {
+        transactionId: session.id,
+        metadata: {
+          seek_transaction_id: transaction.id,
+          formule_id: formule.id,
+          formule_nom: formule.nom,
+          duree_jours: formule.dureeJours,
+          checkout_url: session.checkoutUrl,
+        },
+      },
+    });
+
+    return { transactionId: transaction.id, checkoutUrl: session.checkoutUrl };
+  } catch (error) {
+    await prisma.transaction.update({ where: { id: transaction.id }, data: { statut: "ECHEC" } });
+    throw error;
+  }
 };
 
 // ─── Admin CRUD FormulePremium ────────────────────────────────────────────────

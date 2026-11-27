@@ -113,14 +113,12 @@ export const getRappelsEcheanceApi = async (
 
 export interface InitierPaiementPayload {
   echeanceId: string;
-  provider: string;
 }
 
 export interface InitierPaiementResult {
-  statut: string;
-  stub: true;
-  instructions: string;
-  message: string;
+  transactionId: string;
+  checkoutUrl: string;
+  statut: "EN_ATTENTE";
 }
 
 export const initierPaiementLocataireApi = async (

@@ -1,5 +1,7 @@
-import { useState, type ReactNode } from "react";
-import { CircleCheck, Hourglass, Loader2, Smartphone, TriangleAlert } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
+import { useSearchParams } from "react-router-dom";
+import { toast } from "sonner";
+import { Hourglass, Loader2, Smartphone, TriangleAlert } from "lucide-react";
 import {
   usePromotionStatus,
   usePlacesDisponibles,
@@ -8,7 +10,6 @@ import {
   useArreterPremium,
   type FormulePremium,
 } from "@/hooks/usePremium";
-import type { ResultatPaiementPremium } from "@/api/premium";
 import { useOwnerAuth } from "@/context/OwnerAuthContext";
 import { Button } from "@/components/ui/button";
 import ConfirmModal from "@/components/ui/ConfirmModal";
@@ -28,7 +29,7 @@ interface PremiumPaymentProps {
   onSuccess?: () => void;
 }
 
-type ModalType = "select-formule" | "select-paiement" | "success" | "error" | "arreter" | null;
+type ModalType = "select-formule" | "select-paiement" | "error" | "arreter" | null;
 
 function TuileChoix({
   name,
@@ -55,10 +56,10 @@ function TuileChoix({
 }
 
 export default function PremiumPayment({ bienId, bienTitre, onSuccess }: PremiumPaymentProps) {
+  const [searchParams, setSearchParams] = useSearchParams();
   const [modalType, setModalType] = useState<ModalType>(null);
   const [selectedFormule, setSelectedFormule] = useState<FormulePremium | null>(null);
   const [selectedPaiement, setSelectedPaiement] = useState<string | null>(null);
-  const [paiementResult, setPaiementResult] = useState<ResultatPaiementPremium | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const { data: formulesData, isLoading: loadingFormules } = useFormulesPremium();
@@ -68,8 +69,17 @@ export default function PremiumPayment({ bienId, bienTitre, onSuccess }: Premium
   const arreterMutation = useArreterPremium();
   const { owner } = useOwnerAuth();
 
+  useEffect(() => {
+    if (!searchParams.has("paiement")) return;
+    toast.info("SASPay a reçu le paiement. La mise en avant sera activée après vérification.");
+    const nettoye = new URLSearchParams(searchParams);
+    nettoye.delete("paiement");
+    setSearchParams(nettoye, { replace: true });
+  }, [searchParams, setSearchParams]);
+
   const formules = formulesData?.formules || [];
   const moyensPaiement = formulesData?.moyenPaiement || [];
+  const paiementDisponible = formulesData?.paiementDisponible ?? false;
 
   const isPromoted = status?.estMisEnAvant ?? false;
   const joursRestants = status?.joursRestants ?? 0;
@@ -86,33 +96,26 @@ export default function PremiumPayment({ bienId, bienTitre, onSuccess }: Premium
 
   const handleOpenPayment = () => {
     if (!selectedFormule) return;
+    setSelectedPaiement(moyensPaiement[0]?.id ?? null);
     setModalType("select-paiement");
   };
 
   const handlePayer = () => {
-    if (!selectedFormule || !selectedPaiement || !owner) return;
+    if (!selectedFormule || !selectedPaiement || !owner?.email) return;
 
     payerMutation.mutate(
-      { bienId, formuleId: selectedFormule.id, modePaiement: selectedPaiement },
+      { bienId, formuleId: selectedFormule.id },
       {
         onSuccess: (data) => {
-          setPaiementResult(data);
-          setModalType("success");
           onSuccess?.();
+          window.location.assign(data.checkoutUrl);
         },
         onError: (error) => {
-          setErrorMessage(messageErreurApi(error, "Le paiement n'a pas abouti. Vérifiez votre solde Mobile Money puis réessayez."));
+          setErrorMessage(messageErreurApi(error, "La session de paiement n'a pas pu être créée. Réessayez."));
           setModalType("error");
         },
       },
     );
-  };
-
-  const handleCloseSuccess = () => {
-    setModalType(null);
-    setSelectedFormule(null);
-    setSelectedPaiement(null);
-    setPaiementResult(null);
   };
 
   const handleArreter = () => {
@@ -165,10 +168,14 @@ export default function PremiumPayment({ bienId, bienTitre, onSuccess }: Premium
               <Button variant="outline" className="w-full" onClick={() => setModalType("arreter")} disabled={arreterMutation.isPending}>
                 Arrêter la mise en avant
               </Button>
-            ) : (
+            ) : paiementDisponible ? (
               <Button variant="soleil" className="w-full" onClick={ouvrirFormules} disabled={payerMutation.isPending}>
                 {peutRenouveler ? "Renouveler" : "Mettre en avant"}
               </Button>
+            ) : (
+              <p role="status" className="rounded-control bg-surface p-4 text-body-m text-texte2">
+                Le paiement des mises en avant n'est pas encore disponible. Aucun paiement ne sera enregistré sans confirmation du prestataire.
+              </p>
             )}
           </div>
         )}
@@ -222,8 +229,9 @@ export default function PremiumPayment({ bienId, bienTitre, onSuccess }: Premium
           <dt className="text-texte2">Total</dt>
           <dd className="text-right text-price font-bold text-encre">{selectedFormule ? formatFcfa(selectedFormule.prix) : ""}</dd>
         </dl>
+        <p className="mt-3 text-caption text-texte2">Les frais éventuels seront affichés par SASPay avant la validation du paiement.</p>
         <fieldset className="mt-5 space-y-3">
-          <legend className="mb-3 text-body-m font-semibold text-encre">Choisissez un moyen de paiement</legend>
+          <legend className="mb-3 text-body-m font-semibold text-encre">Paiement sécurisé</legend>
           {moyensPaiement.map((moyen) => (
             <TuileChoix key={moyen.id} name="moyen-paiement" choisi={selectedPaiement === moyen.id} onChoisir={() => setSelectedPaiement(moyen.id)}>
               <span className="grid grid-cols-[auto_1fr] items-center gap-3">
@@ -236,45 +244,20 @@ export default function PremiumPayment({ bienId, bienTitre, onSuccess }: Premium
             </TuileChoix>
           ))}
         </fieldset>
+        {!owner?.email && (
+          <p role="status" className="mt-4 rounded-control bg-soleil-100 p-3 text-body-m text-encre">
+            Ajoutez une adresse e-mail à votre profil propriétaire pour recevoir le reçu SASPay.
+          </p>
+        )}
         <div className="mt-6 grid gap-3 sm:grid-cols-2">
           <Button variant="outline" onClick={() => setModalType("select-formule")} disabled={payerMutation.isPending}>
             Retour
           </Button>
-          <Button variant="soleil" onClick={handlePayer} disabled={!selectedPaiement || payerMutation.isPending}>
+          <Button variant="soleil" onClick={handlePayer} disabled={!selectedPaiement || !owner?.email || payerMutation.isPending}>
             {payerMutation.isPending && <Loader2 aria-hidden className="animate-spin" />}
-            Payer maintenant
+            Continuer vers SASPay
           </Button>
         </div>
-      </SheetDialog>
-
-      <SheetDialog open={modalType === "success"} onOpenChange={(open) => !open && handleCloseSuccess()} title="Paiement réussi">
-        <div className="grid grid-cols-[auto_1fr] items-start gap-3">
-          <CircleCheck aria-hidden className="mt-0.5 size-6 text-baobab" />
-          <p className="text-body-l text-encre">Votre annonce « {bienTitre} » est maintenant mise en avant.</p>
-        </div>
-        {paiementResult && (
-          <dl className="mt-5 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 rounded-card bg-surface p-4 text-body-m">
-            <dt className="text-texte2">Transaction</dt>
-            <dd className="break-all text-right font-mono text-caption text-encre">{paiementResult.paiement.transactionId}</dd>
-            <dt className="text-texte2">Montant</dt>
-            <dd className="text-right font-semibold text-encre">{formatFcfa(paiementResult.paiement.montant)}</dd>
-            {selectedFormule && (
-              <>
-                <dt className="text-texte2">Durée</dt>
-                <dd className="text-right font-semibold text-encre">{pluriel(selectedFormule.dureeJours)}</dd>
-              </>
-            )}
-            {paiementResult.promotion.dateFinPromotion && (
-              <>
-                <dt className="text-texte2">Se termine le</dt>
-                <dd className="text-right font-semibold text-encre">{formatDateLongue(paiementResult.promotion.dateFinPromotion)}</dd>
-              </>
-            )}
-          </dl>
-        )}
-        <Button className="mt-6 w-full" onClick={handleCloseSuccess}>
-          Fermer
-        </Button>
       </SheetDialog>
 
       <SheetDialog open={modalType === "error"} onOpenChange={fermer} title="Le paiement n'a pas abouti">

@@ -968,7 +968,7 @@ export const payerEcheancesLocataire = async (
 
   // Récupérer les N premières échéances non payées dans l'ordre chronologique
   const unpaid = await prisma.echeancierLoyer.findMany({
-    where: { bailId: bail.id, statut: { notIn: ["PAYE", "ANNULE"] } },
+    where: { bailId: bail.id, statut: { notIn: ["PAYE", "ANNULE", "EN_ATTENTE_CONFIRMATION"] } },
     orderBy: { dateEcheance: "asc" },
     take: data.nombreMois,
   });
@@ -977,6 +977,17 @@ export const payerEcheancesLocataire = async (
     throw new AppError("Aucune échéance à payer", StatusCodes.BAD_REQUEST);
 
   const ids = unpaid.map(e => e.id);
+  const paiementEnLigneEnCours = await prisma.transaction.findFirst({
+    where: {
+      echeanceId: { in: ids },
+      provider: "SASPay",
+      statut: "EN_ATTENTE",
+    },
+    select: { id: true },
+  });
+  if (paiementEnLigneEnCours) {
+    throw new AppError("Un paiement Mobile Money est déjà en cours pour cette échéance.", StatusCodes.CONFLICT);
+  }
   const montantTotal = unpaid.reduce((sum, e) => sum + e.montant, 0);
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -1050,7 +1061,7 @@ export const payerEcheancesLocataire = async (
 
 /**
  * Le propriétaire confirme qu'il a bien reçu le paiement enregistré par le locataire.
- * Applicable aux échéances EN_ATTENTE_CONFIRMATION (sourceEnregistrement = "LOCATAIRE")
+ * Applicable aux paiements déclarés par le locataire ou validés par SASPay
  * ou déjà PAYE par le locataire (rétro-compat).
  */
 export const confirmerReceptionPaiement = async (
@@ -1068,8 +1079,8 @@ export const confirmerReceptionPaiement = async (
   const statut = echeance.statut as any;
   if (statut !== "PAYE" && statut !== "EN_ATTENTE_CONFIRMATION")
     throw new AppError("Impossible de confirmer cette échéance", StatusCodes.BAD_REQUEST);
-  if (statut === "EN_ATTENTE_CONFIRMATION" && echeance.sourceEnregistrement !== "LOCATAIRE")
-    throw new AppError("Ce paiement doit être confirmé par le locataire", StatusCodes.BAD_REQUEST);
+  if (statut === "EN_ATTENTE_CONFIRMATION" && !["LOCATAIRE", "SASPAY"].includes(echeance.sourceEnregistrement ?? ""))
+    throw new AppError("Ce paiement ne peut pas être confirmé par le propriétaire.", StatusCodes.BAD_REQUEST);
   if (echeance.confirmeParProprietaire)
     throw new AppError("Paiement déjà confirmé", StatusCodes.BAD_REQUEST);
 
@@ -1181,6 +1192,17 @@ export const enregistrerPaiementEspeces = async (
     throw new AppError("Veuillez commencer par la première échéance impayée", StatusCodes.BAD_REQUEST);
   }
   const ids = echeances.map((item) => item.id);
+  const paiementEnLigneEnCours = await prisma.transaction.findFirst({
+    where: {
+      echeanceId: { in: ids },
+      provider: "SASPay",
+      statut: "EN_ATTENTE",
+    },
+    select: { id: true },
+  });
+  if (paiementEnLigneEnCours) {
+    throw new AppError("Un paiement Mobile Money est déjà en cours pour l'une de ces échéances.", StatusCodes.CONFLICT);
+  }
   const montantTotal = echeances.reduce((sum, item) => sum + item.montant, 0);
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any

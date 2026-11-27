@@ -1,10 +1,10 @@
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { Archive, Check, ChevronDown, Download, Eye, Loader2, Smartphone } from "lucide-react";
 import { toast } from "sonner";
 import { useConfirmerPaiementEspeces } from "@/hooks/useBail";
 import { useLocataireAuth } from "@/context/LocataireAuthContext";
-import { useLocataireEcheancier } from "@/hooks/useLocataireEcheancier";
+import { useInitierPaiementMobileMoney, useLocataireEcheancier } from "@/hooks/useLocataireEcheancier";
 import type { Echeance, StatutPaiement } from "@/api/bail";
 import LocatairePayModal from "@/components/locataire/LocatairePayModal";
 import { useQuittancesTelechargement } from "@/components/locataire/useQuittancesTelechargement";
@@ -41,11 +41,6 @@ const ORDRE: Record<StatutPaiement, number> = {
   ANNULE: 5,
 };
 
-const OPERATEURS_MOBILE_MONEY = [
-  { nom: "Orange Money", consigne: "Composez *144# puis suivez les instructions pour envoyer le montant." },
-  { nom: "Wave", consigne: "Ouvrez l'application Wave et faites un envoi d'argent." },
-];
-
 function Resume({ label, valeur, detail }: { label: string; valeur: string; detail?: string }) {
   return (
     <div className="rounded-card bg-white p-5">
@@ -58,6 +53,9 @@ function Resume({ label, valeur, detail }: { label: string; valeur: string; deta
 
 function detailEcheance(echeance: Echeance) {
   if (echeance.statut === "EN_ATTENTE_CONFIRMATION") {
+    if (echeance.sourceEnregistrement === "SASPAY") {
+      return "Paiement validé par SASPay, en attente de confirmation de réception par votre propriétaire";
+    }
     return echeance.sourceEnregistrement === "PROPRIETAIRE"
       ? "Espèces enregistrées par votre propriétaire : confirmez la remise"
       : "Déclaré, en attente de confirmation par votre propriétaire";
@@ -74,9 +72,19 @@ export default function PaiementsLocatairePage() {
   const { data: echeancierBrut = [], isLoading } = useLocataireEcheancier(Boolean(bail));
   const quittances = useQuittancesTelechargement();
   const confirmerEspeces = useConfirmerPaiementEspeces();
+  const payerMobileMoney = useInitierPaiementMobileMoney();
 
   const [filtre, setFiltre] = useState<Filtre>("TOUT");
   const [declarer, setDeclarer] = useState(false);
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  useEffect(() => {
+    if (!searchParams.has("paiement")) return;
+    toast.info("SASPay a reçu votre paiement. L'échéance sera soldée après confirmation de réception par le propriétaire.");
+    const nettoye = new URLSearchParams(searchParams);
+    nettoye.delete("paiement");
+    setSearchParams(nettoye, { replace: true });
+  }, [searchParams, setSearchParams]);
 
   if (isLoading) return <SkDetailSections sections={3} />;
 
@@ -163,12 +171,11 @@ export default function PaiementsLocatairePage() {
           <ChevronDown aria-hidden className="size-5 text-texte2 transition-transform group-open:rotate-180" />
         </summary>
         <ul className="grid gap-3 px-5 pb-5 sm:grid-cols-2">
-          {OPERATEURS_MOBILE_MONEY.map(({ nom, consigne }) => (
-            <li key={nom} className="rounded-control bg-surface p-4">
-              <p className="text-body-m font-semibold text-encre">{nom}</p>
-              <p className="mt-1 text-body-m text-texte2">{consigne}</p>
-            </li>
-          ))}
+          <li className="rounded-control bg-surface p-4 text-body-m text-texte2 sm:col-span-2">
+            Le paiement sécurisé SASPay vous proposera les opérateurs Mobile Money disponibles pour votre pays.
+            {" Les frais éventuels seront affichés avant la validation."}
+            {!locataire?.email && " Demandez à votre propriétaire d'ajouter votre adresse e-mail au compte avant de payer en ligne."}
+          </li>
         </ul>
       </details>
 
@@ -219,6 +226,23 @@ export default function PaiementsLocatairePage() {
                     <StatusBadge tone={statut.tone}>{statut.label}</StatusBadge>
                   </div>
                   <div className="flex flex-wrap items-center gap-2 md:justify-end">
+                    {!(["PAYE", "ANNULE", "EN_ATTENTE_CONFIRMATION"] as StatutPaiement[]).includes(echeance.statut) && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={!locataire?.email || payerMobileMoney.isPending}
+                        onClick={() => payerMobileMoney.mutate(
+                          { echeanceId: echeance.id },
+                          {
+                            onSuccess: (resultat) => window.location.assign(resultat.checkoutUrl),
+                            onError: () => toast.error("La session Mobile Money n'a pas pu être créée. Réessayez."),
+                          },
+                        )}
+                      >
+                        {payerMobileMoney.isPending ? <Loader2 aria-hidden className="animate-spin" /> : <Smartphone aria-hidden />}
+                        Payer en ligne
+                      </Button>
+                    )}
                     {aConfirmer && (
                       <Button size="sm" onClick={() => confirmer(echeance)} disabled={confirmationEnCours}>
                         {confirmationEnCours ? <Loader2 aria-hidden className="animate-spin" /> : <Check aria-hidden />}

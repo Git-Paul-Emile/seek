@@ -4,9 +4,7 @@
  * Authentification : Bearer token (WHATSAPP_API_TOKEN)
  * Endpoint envoi   : POST https://graph.facebook.com/v20.0/{WHATSAPP_PHONE_NUMBER_ID}/messages
  *
- * ⚠️  Tant que WHATSAPP_API_TOKEN / WHATSAPP_PHONE_NUMBER_ID ne sont pas configurés,
- *     l'envoi est simulé (log + succès) afin de ne pas bloquer le reste du flux de
- *     notification pendant l'attente du vrai compte WhatsApp Business.
+ * Sans identifiants WhatsApp Business, un envoi est signale comme un echec.
  */
 
 import { normalizePhone } from "./sms.service.js";
@@ -27,9 +25,8 @@ export const sendWhatsapp = async (
   const normalizedPhone = normalizePhone(phone);
 
   if (!API_TOKEN || !PHONE_NUMBER_ID) {
-    console.warn("[WhatsApp] WHATSAPP_API_TOKEN / WHATSAPP_PHONE_NUMBER_ID non configurés — envoi simulé");
-    console.info(`[WhatsApp] (simulation) → ${normalizedPhone} : ${message}`);
-    return { success: true, messageRetour: "SIMULATED_NOT_CONFIGURED" };
+    console.warn("[WhatsApp] WHATSAPP_API_TOKEN / WHATSAPP_PHONE_NUMBER_ID non configures");
+    return { success: false, messageRetour: "WHATSAPP_NOT_CONFIGURED" };
   }
 
   try {
@@ -50,12 +47,12 @@ export const sendWhatsapp = async (
     const data = (await response.json()) as Record<string, unknown>;
 
     if (response.ok) {
-      console.info(`[WhatsApp] Envoyé → ${normalizedPhone}`);
+      console.info("[WhatsApp] Message envoye");
       return { success: true, messageRetour: JSON.stringify(data) };
     }
 
     const errMsg = JSON.stringify(data);
-    console.error(`[WhatsApp] Échec → ${normalizedPhone} : ${errMsg}`);
+    console.error(`[WhatsApp] Echec d'envoi : ${errMsg}`);
     return { success: false, messageRetour: errMsg };
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);

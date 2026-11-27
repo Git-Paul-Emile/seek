@@ -31,12 +31,11 @@ export const updateCanaux = async (req: Request, res: Response): Promise<void> =
     throw new AppError("Authentification requise", StatusCodes.UNAUTHORIZED);
   }
 
-  const { canaux, modePaiement } = req.body as { canaux: string[]; modePaiement?: string };
+  const { canaux } = req.body as { canaux: string[] };
 
   const data = await NotificationPreferencesService.updateCanauxProprietaire(
     proprietaireId,
-    canaux,
-    modePaiement as any
+    canaux
   );
 
   res.status(StatusCodes.OK).json(

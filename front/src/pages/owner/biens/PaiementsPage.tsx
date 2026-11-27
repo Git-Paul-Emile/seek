@@ -583,9 +583,9 @@ function LigneEcheance({
 }) {
   const cfg = STATUT_CFG[ech.statut] ?? STATUT_CFG.A_VENIR;
   const showRappelActions = ech.statut === "EN_RETARD" || ech.statut === "EN_ATTENTE";
-  // Confirmer réception : paiement déclaré par le locataire, en attente ou déjà payé mais non confirmé
+  // Confirmer réception : paiement hors plateforme ou capturé par SASPay, en attente du propriétaire
   const peutConfirmer =
-    (ech.statut === "EN_ATTENTE_CONFIRMATION" || canDownload(ech.statut)) && ech.sourceEnregistrement === "LOCATAIRE" && !ech.confirmeParProprietaire;
+    (ech.statut === "EN_ATTENTE_CONFIRMATION" || canDownload(ech.statut)) && ["LOCATAIRE", "SASPAY"].includes(ech.sourceEnregistrement ?? "") && !ech.confirmeParProprietaire;
   const quittance = canDownload(ech.statut) && Boolean(ech.datePaiement);
 
   const details = [
@@ -596,6 +596,7 @@ function LigneEcheance({
     ech.confirmeParProprietaire && ech.dateConfirmation ? `Réception confirmée le ${formatDateLongue(ech.dateConfirmation)}` : null,
     ech.confirmeParLocataire ? "Confirmé par le locataire" : null,
     ech.statut === "EN_ATTENTE_CONFIRMATION" && ech.sourceEnregistrement === "LOCATAIRE" ? "Déclaré par le locataire, en attente de votre confirmation" : null,
+    ech.statut === "EN_ATTENTE_CONFIRMATION" && ech.sourceEnregistrement === "SASPAY" ? "Paiement validé par SASPay, en attente de votre confirmation de réception" : null,
     ech.statut === "EN_ATTENTE_CONFIRMATION" && ech.sourceEnregistrement === "PROPRIETAIRE" ? "En attente de la confirmation du locataire" : null,
   ].filter((ligne): ligne is string => Boolean(ligne));
 

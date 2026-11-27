@@ -61,21 +61,11 @@ export const useFormulesPremium = () => {
  * Hook pour payer et activer la mise en avant premium
  */
 export const usePayerPremium = () => {
-  const queryClient = useQueryClient();
-
   return useMutation({
-    mutationFn: ({ bienId, formuleId, modePaiement }: { bienId: string; formuleId: string; modePaiement: string }) =>
-      payerEtActiverPremium(bienId, formuleId, modePaiement),
-    onSuccess: () => {
-      toast.success("Paiement effectué avec succès ! Votre annonce est maintenant mise en avant.");
-      queryClient.invalidateQueries({ queryKey: ["biens"] });
-      queryClient.invalidateQueries({ queryKey: ["promotion-status"] });
-      queryClient.invalidateQueries({ queryKey: ["promotion-stats"] });
-      queryClient.invalidateQueries({ queryKey: ["transactions"] });
-      queryClient.invalidateQueries({ queryKey: ["places-mise-en-avant"] });
-    },
+    mutationFn: ({ bienId, formuleId }: { bienId: string; formuleId: string }) =>
+      payerEtActiverPremium(bienId, formuleId),
     onError: (error) => {
-      toast.error(messageErreurApi(error, "Le paiement n'a pas abouti. Vérifiez votre solde Mobile Money puis réessayez."));
+      toast.error(messageErreurApi(error, "La session de paiement n'a pas pu être créée. Réessayez."));
     },
   });
 };

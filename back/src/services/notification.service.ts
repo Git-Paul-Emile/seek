@@ -73,7 +73,10 @@ const resolveCanauxProprietaire = async (
     select: { canauxNotification: true },
   });
   const canaux = proprietaire?.canauxNotification as CanalNotification[] | undefined;
-  return canaux && canaux.length > 0 ? canaux : ["SMS"];
+  if (!canaux || canaux.length === 0) return ["SMS"];
+
+  // L'acces a plusieurs canaux reposait sur un paiement simule, donc non verifie.
+  return canaux.length > 1 ? ["SMS"] : canaux;
 };
 
 // ─── Envoi réel via les canaux choisis, en arrière-plan ────────────────────────

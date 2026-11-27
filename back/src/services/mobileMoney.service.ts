@@ -1,99 +1,52 @@
-// ─── Service Mobile Money (STUB) ─────────────────────────────────────────────
-//
-// Ce service simule l'initiation et la vérification de paiements Mobile Money.
-// Chaque fonction retourne un message d'instructions pour que l'utilisateur
-// effectue le paiement manuellement.
-// Quand les APIs seront disponibles, remplacer le contenu de chaque fonction.
-//
-// APIs à intégrer :
-//   - Orange Money API (CI, SN, CM, BF, ML, GN) → https://developer.orange.com
-//   - MTN Mobile Money API (CM, BJ, GN, CG)     → https://momodeveloper.mtn.com
-//   - Wave API                                   → contact commercial Wave
-//   - Airtel Money                               → https://developer.airtel.africa
-
+import { StatusCodes } from "http-status-codes";
 import { prisma } from "../config/database.js";
-import { emitTransactionStatus, emitBadgeUpdate } from "./socket.service.js";
-
-// ─── Types ────────────────────────────────────────────────────────────────────
+import { getFrontendBaseUrl } from "../config/external.js";
+import { AppError } from "../utils/AppError.js";
+import { createSasPayCheckoutSession, isSasPayConfigured } from "./sasPay.service.js";
+import { emitBadgeUpdate, emitTransactionStatus } from "./socket.service.js";
 
 export interface InitierPaiementParams {
-  provider: string;
   montant: number;
+  dateEcheance: Date;
+  emailPayeur: string;
+  nomPayeur: string;
   telephonePayeur: string;
-  telephoneBeneficiaire: string;
-  reference: string;
   echeanceId: string;
   bailId: string;
   bienId: string;
+  bienTitre: string | null;
   locataireId: string;
   proprietaireId: string;
 }
 
-export interface StatutPaiementMM {
-  transactionId?: string;
-  statut: "INITIE" | "EN_COURS" | "CONFIRME" | "ECHEC";
-  message: string;
-  stub: true;
-}
+export const initierPaiementMobileMoney = async (params: InitierPaiementParams) => {
+  if (!isSasPayConfigured()) {
+    throw new AppError("Le paiement Mobile Money en ligne n'est pas encore configuré.", StatusCodes.SERVICE_UNAVAILABLE);
+  }
+  if (!params.emailPayeur) {
+    throw new AppError("Ajoutez une adresse e-mail à votre compte locataire avant de payer en ligne.", StatusCodes.BAD_REQUEST);
+  }
 
-// ─── Instructions par provider ────────────────────────────────────────────────
+  const pending = await prisma.transaction.findFirst({
+    where: {
+      echeanceId: params.echeanceId,
+      locataireId: params.locataireId,
+      type: "PAIEMENT_LOYER",
+      provider: "SASPay",
+      statut: "EN_ATTENTE",
+    },
+    orderBy: { dateInitiation: "desc" },
+  });
+  const pendingMetadata = pending?.metadata && typeof pending.metadata === "object"
+    ? pending.metadata as Record<string, unknown>
+    : null;
+  if (pending && typeof pendingMetadata?.checkout_url === "string") {
+    return { transactionId: pending.id, checkoutUrl: pendingMetadata.checkout_url, statut: "EN_ATTENTE" as const };
+  }
+  if (pending) {
+    throw new AppError("Une session Mobile Money est déjà en préparation pour cette échéance.", StatusCodes.CONFLICT);
+  }
 
-const INSTRUCTIONS_PAR_PROVIDER: Record<string, (p: InitierPaiementParams) => string> = {
-  "Orange Money": (p) =>
-    `Composez *144# sur votre téléphone Orange → Transfert d'argent → ` +
-    `Numéro : ${p.telephoneBeneficiaire} → Montant : ${p.montant.toLocaleString("fr-FR")} FCFA → ` +
-    `Référence : ${p.reference}. Transmettez la confirmation à votre propriétaire.`,
-
-  "MTN Mobile Money": (p) =>
-    `Composez *126# ou *133# → MoMo → Envoyer → ` +
-    `Numéro : ${p.telephoneBeneficiaire} → Montant : ${p.montant.toLocaleString("fr-FR")} FCFA → ` +
-    `Référence : ${p.reference}. Transmettez la confirmation à votre propriétaire.`,
-
-  "Wave": (p) =>
-    `Ouvrez l'application Wave → Envoyer → Numéro : ${p.telephoneBeneficiaire} → ` +
-    `Montant : ${p.montant.toLocaleString("fr-FR")} FCFA → Note : ${p.reference}. ` +
-    `Transmettez la capture d'écran à votre propriétaire.`,
-
-  "Moov Money": (p) =>
-    `Composez *555# → Transfert → Numéro : ${p.telephoneBeneficiaire} → ` +
-    `Montant : ${p.montant.toLocaleString("fr-FR")} FCFA → Référence : ${p.reference}.`,
-
-  "Free Money": (p) =>
-    `Composez *555# (Free) → Envoi → Numéro : ${p.telephoneBeneficiaire} → ` +
-    `Montant : ${p.montant.toLocaleString("fr-FR")} FCFA → Référence : ${p.reference}.`,
-
-  "Airtel Money": (p) =>
-    `Ouvrez l'application Airtel Money → Envoyer → ` +
-    `Numéro : ${p.telephoneBeneficiaire} → Montant : ${p.montant.toLocaleString("fr-FR")} FCFA → ` +
-    `Référence : ${p.reference}.`,
-
-  "T-Money": (p) =>
-    `Composez *145# (T-Money Togocel) → Transfert → Numéro : ${p.telephoneBeneficiaire} → ` +
-    `Montant : ${p.montant.toLocaleString("fr-FR")} FCFA → Référence : ${p.reference}.`,
-
-  "Flooz": (p) =>
-    `Composez *155# (Flooz Moov Togo) → Transfert → Numéro : ${p.telephoneBeneficiaire} → ` +
-    `Montant : ${p.montant.toLocaleString("fr-FR")} FCFA → Référence : ${p.reference}.`,
-};
-
-const getInstructions = (p: InitierPaiementParams): string => {
-  const fn = INSTRUCTIONS_PAR_PROVIDER[p.provider];
-  return fn
-    ? fn(p)
-    : `Effectuez un transfert de ${p.montant.toLocaleString("fr-FR")} FCFA ` +
-      `au numéro ${p.telephoneBeneficiaire} via ${p.provider}. ` +
-      `Mentionnez la référence ${p.reference} et transmettez la confirmation à votre propriétaire.`;
-};
-
-// ─── Initier un paiement (STUB) ───────────────────────────────────────────────
-
-export const initierPaiementMobileMoney = async (
-  params: InitierPaiementParams
-): Promise<StatutPaiementMM & { instructions: string }> => {
-  // TODO: Remplacer par l'appel API réel (OAuth2 + POST /transactions)
-  const instructions = getInstructions(params);
-
-  // Enregistrer la transaction dans l'historique
   const transaction = await prisma.transaction.create({
     data: {
       proprietaireId: params.proprietaireId,
@@ -101,74 +54,60 @@ export const initierPaiementMobileMoney = async (
       statut: "EN_ATTENTE",
       montant: params.montant,
       devise: "XOF",
-      modePaiement: params.provider,
-      provider: params.provider,
-      reference: params.reference,
+      modePaiement: "SASPay",
+      provider: "SASPay",
       bienId: params.bienId,
       bailId: params.bailId,
       echeanceId: params.echeanceId,
       locataireId: params.locataireId,
-      dateEcheance: new Date(),
-      instructions,
+      dateEcheance: params.dateEcheance,
       metadata: {
-        telephonePayeur: params.telephonePayeur,
-        telephoneBeneficiaire: params.telephoneBeneficiaire,
+        seek_transaction_id: "",
+        seek_payment_type: "rent",
       },
     },
   });
 
-  // Push temps réel : transaction EN_ATTENTE visible dans le dashboard owner
-  emitTransactionStatus({
-    transactionId: transaction.id,
-    proprietaireId: params.proprietaireId,
-    statut: "EN_ATTENTE",
-    montant: params.montant,
-    type: "PAIEMENT_LOYER",
-    bienId: params.bienId,
-    updatedAt: new Date().toISOString(),
-  });
-  emitBadgeUpdate(params.proprietaireId).catch(() => null);
+  try {
+    const session = await createSasPayCheckoutSession({
+      amount: params.montant,
+      email: params.emailPayeur,
+      name: params.nomPayeur,
+      phone: params.telephonePayeur,
+      description: `Loyer ${params.bienTitre ?? "Seek"}`,
+      returnUrl: `${getFrontendBaseUrl()}/locataire/paiements?paiement=${transaction.id}`,
+      metadata: {
+        seek_transaction_id: transaction.id,
+        seek_payment_type: "rent",
+      },
+    });
 
-  // Notifier le propriétaire
-  await prisma.notification.create({
-    data: {
-      type: "INITIATION_PAIEMENT",
-      canal: "SMS",
-      destinataire: params.telephonePayeur,
-      sujet: `Initiation paiement ${params.provider}`,
-      contenu: instructions,
-      statut: "EN_ATTENTE",
-      echeanceId: params.echeanceId,
-      bailId: params.bailId,
-      bienId: params.bienId,
+    await prisma.transaction.update({
+      where: { id: transaction.id },
+      data: {
+        transactionId: session.id,
+        metadata: {
+          seek_transaction_id: transaction.id,
+          seek_payment_type: "rent",
+          checkout_url: session.checkoutUrl,
+        },
+      },
+    });
+
+    emitTransactionStatus({
+      transactionId: transaction.id,
       proprietaireId: params.proprietaireId,
-      locataireId: params.locataireId,
-      messageRetour: `[STUB] Intégration ${params.provider} non configurée - paiement manuel requis`,
-    },
-  });
+      statut: "EN_ATTENTE",
+      montant: params.montant,
+      type: "PAIEMENT_LOYER",
+      bienId: params.bienId,
+      updatedAt: new Date().toISOString(),
+    });
+    emitBadgeUpdate(params.proprietaireId).catch(() => undefined);
 
-  return {
-    statut: "INITIE",
-    stub: true,
-    instructions,
-    message:
-      `Intégration ${params.provider} en cours de déploiement. ` +
-      `Suivez les instructions ci-dessus pour effectuer le paiement manuellement.`,
-  };
-};
-
-// ─── Vérifier le statut d'un paiement (STUB) ──────────────────────────────────
-
-export const verifierStatutPaiement = async (
-  _transactionId: string,
-  _provider: string
-): Promise<StatutPaiementMM> => {
-  // TODO: Remplacer par GET /transactions/{id} de l'API du provider
-  return {
-    statut: "EN_COURS",
-    stub: true,
-    message:
-      "Vérification automatique non disponible. " +
-      "Contactez votre propriétaire pour confirmer la réception du paiement.",
-  };
+    return { transactionId: transaction.id, checkoutUrl: session.checkoutUrl, statut: "EN_ATTENTE" as const };
+  } catch (error) {
+    await prisma.transaction.update({ where: { id: transaction.id }, data: { statut: "ECHEC" } });
+    throw error;
+  }
 };

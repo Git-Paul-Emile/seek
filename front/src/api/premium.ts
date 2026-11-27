@@ -23,16 +23,12 @@ export interface FormulePremium {
 export interface MoyenPaiement {
   id: string;
   nom: string;
-  logo: string;
   description: string;
-  couleur: string;
 }
 
 export interface PaiementResult {
   transactionId: string;
-  montant: number;
-  modePaiement: string;
-  datePaiement: string;
+  checkoutUrl: string;
 }
 
 export interface PromotionResult {
@@ -44,8 +40,8 @@ export interface PromotionResult {
 
 /** Contenu de data renvoyé par POST /:bienId/payer. */
 export interface ResultatPaiementPremium {
-  paiement: PaiementResult;
-  promotion: PromotionResult;
+  transactionId: string;
+  checkoutUrl: string;
 }
 
 export interface PremiumResponse {
@@ -60,6 +56,7 @@ export interface FormulesResponse {
   data: {
     formules: FormulePremium[];
     moyenPaiement: MoyenPaiement[];
+    paiementDisponible: boolean;
   };
 }
 
@@ -135,19 +132,18 @@ export interface PlacesDisponibles {
 /**
  * Récupère les formules premium et les moyens de paiement disponibles
  */
-export const getFormulesPremium = (): Promise<{ formules: FormulePremium[]; moyenPaiement: MoyenPaiement[] }> =>
-  api.get<{ status: string; message: string; data: { formules: FormulePremium[]; moyenPaiement: MoyenPaiement[] } }>("/formules").then((r) => r.data.data);
+export const getFormulesPremium = (): Promise<{ formules: FormulePremium[]; moyenPaiement: MoyenPaiement[]; paiementDisponible: boolean }> =>
+  api.get<FormulesResponse>("/formules").then((r) => r.data.data);
 
 /**
- * Simule le paiement et active la mise en avant (vérifie d'abord la place disponible)
+ * Demande le paiement et l'activation d'une mise en avant.
  */
 export const payerEtActiverPremium = (
   bienId: string,
   formuleId: string,
-  modePaiement: string,
 ): Promise<ResultatPaiementPremium> =>
   api
-    .post<PremiumResponse>(`/${bienId}/payer`, { formuleId, modePaiement })
+    .post<PremiumResponse>(`/${bienId}/payer`, { formuleId })
     .then((r) => r.data.data);
 
 /**

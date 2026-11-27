@@ -7,6 +7,7 @@ import { AnnonceGallery } from "@/components/annonce-detail/AnnonceGallery";
 import { AnnonceResume } from "@/components/annonce-detail/AnnonceResume";
 import { CaracteristiquesGrid } from "@/components/annonce-detail/CaracteristiquesGrid";
 import { ContactBar, ContactCard } from "@/components/annonce-detail/ContactActions";
+import { AnnonceContactForm } from "@/components/annonce-detail/AnnonceContactForm";
 import { DescriptionEquipements } from "@/components/annonce-detail/DescriptionEquipements";
 import { LocalisationSection } from "@/components/annonce-detail/LocalisationSection";
 import { ProprietaireCard } from "@/components/annonce-detail/ProprietaireCard";
@@ -118,6 +119,7 @@ export default function AnnonceDetail() {
           <div className="space-y-6">
             <ProprietaireCard bien={bien} onSignaler={() => setSignalementOuvert(true)} />
           </div>
+          <AnnonceContactForm bien={bien} />
         </div>
         <aside className="hidden lg:block">
           <div className="sticky top-28">

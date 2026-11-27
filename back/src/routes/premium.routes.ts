@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { controllerWrapper } from "../utils/ControllerWrapper.js";
+import { limiteurStrict } from "../middlewares/rateLimiter.middleware.js";
 import * as PremiumController from "../controllers/premium.controller.js";
 import { authenticateOwner } from "../middlewares/ownerAuth.middleware.js";
 import { authenticate } from "../middlewares/auth.middleware.js";
@@ -50,10 +51,9 @@ router.post("/admin/traiter-expires", authenticate, controllerWrapper(PremiumCon
 router.get("/:id/statut", authenticateOwner, validateId, controllerWrapper(PremiumController.getPromotionStatus));
 
 /**
- * POST /api/premium/:id/payer - Vérifie la place disponible, simule le paiement
- * d'une formule et active la mise en avant
+ * POST /api/premium/:id/payer - Crée une session de paiement SASPay
  */
-router.post("/:id/payer", authenticateOwner, validateId, controllerWrapper(PremiumController.payerEtActiverPremium));
+router.post("/:id/payer", authenticateOwner, limiteurStrict, validateId, controllerWrapper(PremiumController.payerEtActiverPremium));
 
 /**
  * POST /api/premium/:id/arreter - Arrêter la mise en avant d'un bien

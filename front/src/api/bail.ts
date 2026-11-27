@@ -135,7 +135,7 @@ export interface Echeance {
   modePaiement?: string | null;
   reference?: string | null;
   note?: string | null;
-  sourceEnregistrement?: "LOCATAIRE" | "PROPRIETAIRE" | null;
+  sourceEnregistrement?: "LOCATAIRE" | "PROPRIETAIRE" | "SASPAY" | null;
   confirmeParProprietaire: boolean;
   dateConfirmation?: string | null;
   confirmeParLocataire: boolean;

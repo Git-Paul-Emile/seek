@@ -357,7 +357,6 @@ export const confirmerPaiementEspeces = async (req: Request, res: Response): Pro
 
 const initierPaiementSchema = z.object({
   echeanceId: z.string().min(1),
-  provider: z.string().min(1),
 });
 
 export const initierPaiement = async (req: Request, res: Response): Promise<void> => {
@@ -371,7 +370,7 @@ export const initierPaiement = async (req: Request, res: Response): Promise<void
     return;
   }
 
-  const { echeanceId, provider } = parsed.data;
+  const { echeanceId } = parsed.data;
   const locataireId = req.locataire.id;
 
   // Récupérer l'échéance + bail + bien + propriétaire
@@ -381,7 +380,7 @@ export const initierPaiement = async (req: Request, res: Response): Promise<void
       bail: {
         include: {
           bien: { select: { id: true, titre: true } },
-          proprietaire: { select: { id: true, telephone: true } },
+          proprietaire: { select: { id: true } },
         },
       },
     },
@@ -390,46 +389,32 @@ export const initierPaiement = async (req: Request, res: Response): Promise<void
   if (echeance.locataireId !== locataireId) throw new AppError("Accès refusé", StatusCodes.FORBIDDEN);
   if (echeance.statut === "PAYE" || echeance.statut === "ANNULE")
     throw new AppError("Cette échéance est déjà soldée ou annulée", StatusCodes.BAD_REQUEST);
+  if (echeance.statut === "EN_ATTENTE_CONFIRMATION")
+    throw new AppError("Cette échéance a déjà été déclarée et attend une confirmation.", StatusCodes.CONFLICT);
 
-  // Récupérer le téléphone du locataire (non présent dans le JWT)
+  // Les coordonnées sont lues depuis le compte, jamais depuis le formulaire de paiement.
   const locataireDb = await prisma.locataire.findUnique({
     where: { id: locataireId },
-    select: { telephone: true },
+    select: { telephone: true, email: true, prenom: true, nom: true },
   });
-
-  const montant = echeance.montant;
-  const reference = `LOYER-${echeance.id.slice(0, 8).toUpperCase()}`;
+  if (!locataireDb) throw new AppError("Compte locataire introuvable.", StatusCodes.NOT_FOUND);
 
   const result = await MobileMoneyService.initierPaiementMobileMoney({
-    provider,
-    montant,
-    telephonePayeur: locataireDb?.telephone ?? "",
-    telephoneBeneficiaire: echeance.bail.proprietaire.telephone,
-    reference,
+    montant: echeance.montant,
+    dateEcheance: echeance.dateEcheance,
+    emailPayeur: locataireDb.email ?? "",
+    nomPayeur: `${locataireDb.prenom} ${locataireDb.nom}`,
+    telephonePayeur: locataireDb.telephone,
     echeanceId,
     bailId: echeance.bailId,
     bienId: echeance.bienId,
-    locataireId,
-    proprietaireId: echeance.proprietaireId,
-  });
-
-  // Notifier le propriétaire
-  await NotificationService.envoyerInitiationPaiement({
-    proprietaireTelephone: echeance.bail.proprietaire.telephone,
-    locataireNom: `${req.locataire.prenom} ${req.locataire.nom}`,
-    montant,
-    dateEcheance: echeance.dateEcheance.toISOString(),
-    provider,
     bienTitre: echeance.bail.bien.titre,
-    echeanceId,
-    bailId: echeance.bailId,
-    bienId: echeance.bienId,
-    proprietaireId: echeance.proprietaireId,
     locataireId,
+    proprietaireId: echeance.proprietaireId,
   });
 
   res.status(StatusCodes.OK).json(
-    jsonResponse({ status: "success", message: "Paiement enregistré", data: result })
+    jsonResponse({ status: "success", message: "Session de paiement créée", data: result })
   );
 };
 

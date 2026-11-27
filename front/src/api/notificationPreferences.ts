@@ -1,6 +1,4 @@
 import axios from "axios";
-import type { MoyenPaiement } from "@/api/premium";
-
 const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
 
 const api = axios.create({
@@ -15,19 +13,15 @@ export type CanalNotification = "SMS" | "EMAIL" | "WHATSAPP";
 export interface CanauxNotificationData {
   canaux: CanalNotification[];
   canauxDisponibles: CanalNotification[];
-  canauxPayes: boolean;
-  fraisCanauxSupplementaires: number;
-  moyensPaiement: MoyenPaiement[];
+  canauxMultiplesDisponibles: boolean;
 }
 
 export interface UpdateCanauxPayload {
   canaux: CanalNotification[];
-  modePaiement?: string;
 }
 
 export interface UpdateCanauxResult {
   canaux: CanalNotification[];
-  canauxPayes: boolean;
 }
 
 // ─── API Calls ────────────────────────────────────────────────────────────────

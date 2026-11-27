@@ -346,6 +346,20 @@ export const fetchDernieresAnnonces = (limit: number = 10): Promise<BienAvecIsNe
 export const fetchAnnoncePublique = (id: string): Promise<Bien> =>
   api.get<{ data: Bien }>(`/public/${id}`).then((r) => r.data.data);
 
+export interface DemandeContactAnnoncePayload {
+  nom: string;
+  telephone: string;
+  email?: string;
+  message: string;
+}
+
+export const envoyerDemandeContactAnnonce = async (
+  bienId: string,
+  payload: DemandeContactAnnoncePayload,
+): Promise<void> => {
+  await api.post(`/${bienId}/contact`, payload);
+};
+
 // ─── Public API: établissements proches (un par catégorie) ──────────────────
 
 export const fetchEtablissementsProches = (id: string): Promise<Etablissement[]> =>

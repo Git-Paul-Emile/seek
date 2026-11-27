@@ -34,6 +34,7 @@ import temoignageRouter from "../routes/temoignage.routes.js";
 import alerteRouter from "../routes/alerte.routes.js";
 import premiumRouter from "../routes/premium.routes.js";
 import transactionRouter from "../routes/transaction.routes.js";
+import webhookRouter from "../routes/webhook.routes.js";
 import suspensionRouter from "../routes/suspension.routes.js";
 import documentBienRouter from "../routes/documentBien.routes.js";
 import favoriRouter from "../routes/favori.routes.js";
@@ -117,6 +118,9 @@ app.options(/.*/, cors(corsOptions));
 
 // Rate limiting global
 app.use(limiteurGlobal);
+
+// Le webhook SASPay doit conserver les octets exacts reçus pour vérifier sa signature.
+app.use("/api/webhooks", express.raw({ type: "application/json", limit: "64kb" }), webhookRouter);
 
 // ============= PARSERS =============
 

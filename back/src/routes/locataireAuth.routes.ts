@@ -5,6 +5,7 @@ import * as BailInvitationController from "../controllers/bailInvitation.control
 import { authenticateLocataire } from "../middlewares/locataireAuth.middleware.js";
 import { uploadImageMiddleware } from "../middlewares/upload.middleware.js";
 import { uploadImage } from "../services/cloudinary.service.js";
+import { limiteurStrict } from "../middlewares/rateLimiter.middleware.js";
 
 const router = Router();
 
@@ -21,7 +22,7 @@ router.put("/profil", authenticateLocataire, controllerWrapper(LocataireAuthCont
 router.get("/echeancier", authenticateLocataire, controllerWrapper(LocataireAuthController.getEcheancier));
 router.get("/contrat", authenticateLocataire, controllerWrapper(LocataireAuthController.getContrat));
 router.post("/paiement/payer", authenticateLocataire, controllerWrapper(LocataireAuthController.payerEcheances));
-router.post("/paiement/initier", authenticateLocataire, controllerWrapper(LocataireAuthController.initierPaiement));
+router.post("/paiement/initier", authenticateLocataire, limiteurStrict, controllerWrapper(LocataireAuthController.initierPaiement));
 router.patch("/paiement/:echeanceId/confirmer-especes", authenticateLocataire, controllerWrapper(LocataireAuthController.confirmerPaiementEspeces));
 router.get("/quittances", authenticateLocataire, controllerWrapper(LocataireAuthController.getQuittances));
 

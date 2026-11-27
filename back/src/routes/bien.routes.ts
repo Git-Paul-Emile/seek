@@ -1,9 +1,11 @@
 import { Router } from "express";
 import { controllerWrapper } from "../utils/ControllerWrapper.js";
 import * as BienController from "../controllers/bien.controller.js";
+import * as AnnonceContactController from "../controllers/annonceContact.controller.js";
 import { authenticateOwner } from "../middlewares/ownerAuth.middleware.js";
 import { uploadMediasMiddleware } from "../middlewares/uploadMultiple.middleware.js";
 import { validateId } from "../middlewares/validateId.js";
+import { limiteurStrict } from "../middlewares/rateLimiter.middleware.js";
 
 const router = Router();
 
@@ -112,6 +114,13 @@ router.get(
 );
 
 /** GET /api/biens/:id */
+router.post(
+  "/:id/contact",
+  limiteurStrict,
+  validateId,
+  controllerWrapper(AnnonceContactController.creerDemandeContact),
+);
+
 router.get(
   "/:id",
   validateId,

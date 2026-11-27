@@ -23,6 +23,15 @@ interface PaginatedResult<T> {
   };
 }
 
+const withoutCheckoutUrl = <T extends { metadata: unknown }>(transaction: T): T => {
+  if (!transaction.metadata || typeof transaction.metadata !== "object" || Array.isArray(transaction.metadata)) {
+    return transaction;
+  }
+  const metadata = { ...(transaction.metadata as Record<string, unknown>) };
+  delete metadata.checkout_url;
+  return { ...transaction, metadata } as T;
+};
+
 /**
  * Récupère l'historique des transactions d'un propriétaire
  */
@@ -109,7 +118,7 @@ export const getHistoriqueTransactions = async (
   ]);
 
   return {
-    data: transactions,
+    data: transactions.map(withoutCheckoutUrl),
     pagination: {
       page,
       limit,
@@ -167,7 +176,7 @@ export const getTransactionById = async (
     throw new AppError("Transaction introuvable", StatusCodes.NOT_FOUND);
   }
 
-  return transaction;
+  return withoutCheckoutUrl(transaction);
 };
 
 // ─── Admin ────────────────────────────────────────────────────────────────────

@@ -3,18 +3,24 @@ import { StatusCodes } from "http-status-codes";
 import * as PremiumService from "../services/premium.service.js";
 import { jsonResponse } from "../utils/responseApi.js";
 import { AppError } from "../utils/AppError.js";
-import { ModePaiement, MOYENS_PAIEMENT } from "../types/premium.types.js";
+import { z } from "zod";
+import { isSasPayConfigured } from "../services/sasPay.service.js";
 
 // ─── Récupérer les formules premium disponibles ─────────────────────────────────
 
 export const getFormulesPremium = async (_req: Request, res: Response): Promise<void> => {
   const formules = await PremiumService.getFormulesPremium();
+  const disponible = isSasPayConfigured();
 
   res.status(StatusCodes.OK).json(
     jsonResponse({
       status: "success",
       message: "Formules premium récupérées",
-      data: { formules, moyenPaiement: MOYENS_PAIEMENT },
+      data: {
+        formules,
+        moyenPaiement: disponible ? [{ id: "saspay", nom: "SASPay", description: "Mobile Money via une page de paiement sécurisée" }] : [],
+        paiementDisponible: disponible,
+      },
     })
   );
 };
@@ -55,78 +61,32 @@ export const adminDeleteFormule = async (req: Request, res: Response): Promise<v
   res.status(StatusCodes.OK).json(jsonResponse({ status: "success", message: "Formule supprimée" }));
 };
 
-// ─── Vérifier la place puis payer et activer la mise en avant (simulation) ────
-
 export const payerEtActiverPremium = async (req: Request, res: Response): Promise<void> => {
-  const proprietaireId = req.owner!.id;
-  const bienId = req.params.id as string;
-  const { formuleId, modePaiement } = req.body;
-
-  if (!formuleId) {
-    res.status(StatusCodes.BAD_REQUEST).json(
-      jsonResponse({ status: "fail", message: "L'ID de la formule est requis" })
-    );
+  const parsed = z.object({ formuleId: z.string().min(1) }).safeParse(req.body);
+  if (!parsed.success) {
+    res.status(StatusCodes.BAD_REQUEST).json(jsonResponse({ status: "fail", message: "Formule premium invalide." }));
     return;
   }
 
-  if (!modePaiement) {
-    res.status(StatusCodes.BAD_REQUEST).json(
-      jsonResponse({ status: "fail", message: "Le mode de paiement est requis" })
-    );
-    return;
-  }
-
-  const modesValides = Object.values(ModePaiement);
-  if (!modesValides.includes(modePaiement)) {
-    res.status(StatusCodes.BAD_REQUEST).json(
-      jsonResponse({ status: "fail", message: `Mode de paiement invalide. Modes disponibles: ${modesValides.join(", ")}` })
-    );
-    return;
-  }
-
-  try {
-    const result = await PremiumService.simulerPaiementEtActiverPromotion(
-      bienId,
-      proprietaireId,
-      formuleId,
-      modePaiement
-    );
-
-    res.status(StatusCodes.OK).json(
-      jsonResponse({
-        status: "success",
-        message: "Paiement effectué avec succès. Votre annonce est maintenant mise en avant !",
-        data: {
-          paiement: {
-            transactionId: result.paiement.transactionId,
-            montant: result.paiement.montant,
-            modePaiement: result.paiement.modePaiement,
-            datePaiement: result.paiement.datePaiement,
-          },
-          promotion: result.promotion.data,
-        },
-      })
-    );
-  } catch (error) {
-    if (error instanceof AppError) {
-      res.status(error.statusCode).json(jsonResponse({ status: "fail", message: error.message }));
-      return;
-    }
-    console.error("[PREMIUM] Erreur lors du paiement:", error);
-    res.status(StatusCodes.INTERNAL_SERVER_ERROR).json(
-      jsonResponse({ status: "error", message: "Une erreur inattendue s'est produite" })
-    );
-  }
+  const resultat = await PremiumService.initierPaiementPremium({
+    bienId: req.params.id as string,
+    proprietaireId: req.owner!.id,
+    formuleId: parsed.data.formuleId,
+  });
+  res.status(StatusCodes.CREATED).json(
+    jsonResponse({ status: "success", message: "Session SASPay créée", data: resultat })
+  );
 };
 
-// ─── Récupérer les moyens de paiement disponibles ───────────────────────────────
-
 export const getMoyensPaiement = async (_req: Request, res: Response): Promise<void> => {
+  const moyens = isSasPayConfigured()
+    ? [{ id: "saspay", nom: "SASPay", description: "Mobile Money via une page de paiement sécurisée" }]
+    : [];
   res.status(StatusCodes.OK).json(
     jsonResponse({
       status: "success",
-      message: "Moyens de paiement disponibles",
-      data: MOYENS_PAIEMENT,
+      message: moyens.length > 0 ? "Moyens de paiement récupérés" : "Aucun moyen de paiement configuré",
+      data: moyens,
     })
   );
 };
