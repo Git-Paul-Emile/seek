@@ -2,13 +2,13 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   getLocataireEcheancierApi,
   payerEcheancesLocataireApi,
-  initierPaiementLocataireApi,
   getLocataireHistoriqueApi,
   supprimerCompteLocataireApi,
   getAlerteEdlManquantApi,
   demanderEtatDesLieuxApi,
   type PayerEcheancesLocatairePayload,
 } from "@/api/locataireAuth";
+import { initierPaiementLocataireApi } from "@/api/quittance";
 
 export const useLocataireEcheancier = (enabled: boolean) =>
   useQuery({
