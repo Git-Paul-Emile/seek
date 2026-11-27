@@ -1391,7 +1391,7 @@ export const getCaution = async (bienId: string, bailId: string, proprietaireId:
   return prisma.depotCaution.findUnique({ where: { bailId } });
 };
 
-// Vérifie qu'une restitution de caution est permise et renvoie la mise à jour à appliquer.
+// Vérifie le montant de restitution et renvoie la mise à jour à appliquer.
 const preparerRestitutionCaution = async (
   bailId: string,
   data: { montantRestitue: number; motifRetenue?: string; dateRestitution?: Date }
@@ -1400,23 +1400,6 @@ const preparerRestitutionCaution = async (
   if (!depot) throw new AppError("Dépôt de caution introuvable", StatusCodes.NOT_FOUND);
   if (data.montantRestitue > depot.montant)
     throw new AppError("Le montant restitué ne peut pas dépasser la caution reçue.", StatusCodes.BAD_REQUEST);
-
-  const [edlEntree, edlSortie] = await Promise.all([
-    prisma.etatDesLieux.findUnique({
-      where: { bailId_type: { bailId, type: "ENTREE" as any } },
-      select: { id: true, statut: true },
-    }),
-    prisma.etatDesLieux.findUnique({
-      where: { bailId_type: { bailId, type: "SORTIE" as any } },
-      select: { id: true, statut: true },
-    }),
-  ]);
-  if (!edlEntree || edlEntree.statut !== "VALIDE" || !edlSortie || edlSortie.statut !== "VALIDE") {
-    throw new AppError(
-      "La caution ne peut être restituée qu'après des états des lieux d'entrée et de sortie validés.",
-      StatusCodes.BAD_REQUEST
-    );
-  }
 
   const statut = data.montantRestitue >= depot.montant
     ? "RESTITUE"

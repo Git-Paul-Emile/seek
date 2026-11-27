@@ -6,18 +6,12 @@ import {
   StatutDepot,
   StatutTransaction,
   TypePaiement,
-  TypeEtatDesLieux,
-  StatutEtatDesLieux,
-  EtatElement,
   StatutLocataire,
 } from '../../src/generated/prisma/enums.js';
 import type { Seeder } from './seeder.interface.js';
 import { pick, randomInt, randomBool, faker } from './utils/random.js';
 
 const TARGET_COUNT = 5;
-const PIECES_STANDARD = ['Salon', 'Chambre', 'Cuisine', 'Salle de bain'];
-const ELEMENTS_STANDARD = ['Murs', 'Sol', 'Plafond', 'Portes et fenêtres'];
-
 const STATUTS_PONDERES: readonly StatutBail[] = [
   ...Array(5).fill(StatutBail.ACTIF),
   StatutBail.EN_ATTENTE,
@@ -202,52 +196,8 @@ export class BailLocationSeeder implements Seeder {
         }
       }
 
-      // État des lieux
-      if (statut !== StatutBail.EN_ATTENTE) {
-        await this.creerEtatDesLieux(prisma, bail.id, bien.id, proprietaire.id, locataire.id, TypeEtatDesLieux.ENTREE, StatutEtatDesLieux.VALIDE);
-        if (estTermine) {
-          await this.creerEtatDesLieux(prisma, bail.id, bien.id, proprietaire.id, locataire.id, TypeEtatDesLieux.SORTIE, StatutEtatDesLieux.VALIDE);
-        }
-      }
-
       console.log(`  ✔ Bail : ${bien.titre ?? bien.id} — ${locataire.prenom} ${locataire.nom} (${statut})`);
     }
   }
 
-  private async creerEtatDesLieux(
-    prisma: PrismaClient,
-    bailId: string,
-    bienId: string,
-    proprietaireId: string,
-    locataireId: string,
-    type: TypeEtatDesLieux,
-    statut: StatutEtatDesLieux
-  ): Promise<void> {
-    const etat = await prisma.etatDesLieux.create({
-      data: {
-        bailId,
-        bienId,
-        proprietaireId,
-        locataireId,
-        type,
-        statut,
-        nbCles: randomInt(1, 3),
-        dateValidation: statut === StatutEtatDesLieux.VALIDE ? new Date() : undefined,
-      },
-    });
-
-    for (const nomPiece of PIECES_STANDARD) {
-      const piece = await prisma.pieceEtatDesLieux.create({
-        data: { etatDesLieuxId: etat.id, nom: nomPiece },
-      });
-
-      await prisma.elementEtatDesLieux.createMany({
-        data: ELEMENTS_STANDARD.map((nomElement) => ({
-          pieceId: piece.id,
-          nom: nomElement,
-          etat: pick(Object.values(EtatElement)),
-        })),
-      });
-    }
-  }
 }

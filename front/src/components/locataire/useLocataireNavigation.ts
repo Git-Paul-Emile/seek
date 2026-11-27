@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { Bell, ClipboardCheck, FileText, History, House, UserRoundCog, Wallet, type LucideIcon } from "lucide-react";
+import { Bell, FileText, History, House, UserRoundCog, Wallet, type LucideIcon } from "lucide-react";
 import { useLocataireAuth } from "@/context/LocataireAuthContext";
 import { useLocataireNotifications } from "@/hooks/useNotificationInApp";
 import { useLocataireEcheancier } from "@/hooks/useLocataireEcheancier";
@@ -23,7 +23,6 @@ export interface LocataireNavItem {
 
 /** Pages regroupées sous l'onglet mobile « Logement ». */
 export const SOUS_PAGES_LOGEMENT = [
-  { to: "/locataire/etats-des-lieux", label: "États des lieux" },
   { to: "/locataire/historique", label: "Mes logements" },
   { to: "/locataire/proprietaire", label: "Propriétaire" },
 ];
@@ -45,14 +44,6 @@ export function useLocataireNavigation() {
       { to: "/locataire/dashboard", label: "Accueil", shortLabel: "Accueil", icon: House },
       { to: "/locataire/paiements", label: "Paiements", shortLabel: "Paiements", icon: Wallet, badge: nbRetards },
       { to: "/locataire/documents", label: "Documents", shortLabel: "Documents", icon: FileText },
-      {
-        to: "/locataire/etats-des-lieux",
-        label: "États des lieux",
-        shortLabel: "Logement",
-        icon: ClipboardCheck,
-        actifSur: ["/locataire/bails/"],
-        actifSurMobile: ["/locataire/historique", "/locataire/proprietaire"],
-      },
       { to: "/locataire/historique", label: "Mes logements", shortLabel: "Logements", icon: History },
       { to: "/locataire/proprietaire", label: "Mon propriétaire", shortLabel: "Propriétaire", icon: UserRoundCog },
       { to: "/locataire/notifications", label: "Notifications", shortLabel: "Notifications", icon: Bell, badge: nbNonLues },

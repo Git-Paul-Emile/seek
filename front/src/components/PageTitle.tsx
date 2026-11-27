@@ -45,8 +45,6 @@ const ROUTE_TITLES: Array<[RegExp, string]> = [
   [/^\/locataire\/historique$/, "Mes logements · Seek"],
   [/^\/locataire\/documents$/, "Documents · Seek"],
   [/^\/locataire\/notifications$/, "Notifications · Seek"],
-  [/^\/locataire\/etats-des-lieux\/[^/]+$/, "État des lieux · Seek"],
-  [/^\/locataire\/etats-des-lieux$/, "États des lieux · Seek"],
 
   // Admin auth
   [/^\/admin\/login$/, "Connexion admin · Seek"],

@@ -86,11 +86,6 @@ const ConfigMonetisationPage = React.lazy(() => import("./pages/admin/monetisati
 const ConfigSitePage = React.lazy(() => import("./pages/admin/parametres/ConfigSitePage"));
 const LoyersEnRetardPage = React.lazy(() => import("./pages/owner/LoyersEnRetardPage"));
 const SignalementsAdmin = React.lazy(() => import("./pages/admin/SignalementsAdmin"));
-const EtatDesLieuxList = React.lazy(() => import("./pages/owner/etats-des-lieux/EtatDesLieuxList"));
-const EtatDesLieuxForm = React.lazy(() => import("./pages/owner/etats-des-lieux/EtatDesLieuxForm"));
-const EtatDesLieuxComparison = React.lazy(() => import("./pages/owner/etats-des-lieux/EtatDesLieuxComparison"));
-const EtatDesLieuxReview = React.lazy(() => import("./pages/locataire/etats-des-lieux/EtatDesLieuxReview"));
-const EtatsDesLieuxListLocataire = React.lazy(() => import("./pages/locataire/etats-des-lieux/EtatsDesLieuxList"));
 const OwnerNotificationsPage = React.lazy(() => import("./pages/owner/NotificationsPage"));
 const LocataireNotificationsPage = React.lazy(() => import("./pages/locataire/NotificationsPage"));
 const AdminNotificationsPage = React.lazy(() => import("./pages/admin/NotificationsPage"));
@@ -208,11 +203,6 @@ const App = () => (
                     <Route path="/owner/loyers-retard" element={<LoyersEnRetardPage />} />
                     <Route path="/owner/notifications" element={<OwnerNotificationsPage />} />
 
-                    {/* Etats des Lieux Owner */}
-                    <Route path="/owner/bails/:bailId/etats-des-lieux" element={<EtatDesLieuxList />} />
-                    <Route path="/owner/bails/:bailId/etats-des-lieux/creer" element={<EtatDesLieuxForm />} />
-                    <Route path="/owner/bails/:bailId/etats-des-lieux/comparaison" element={<EtatDesLieuxComparison role="PROPRIETAIRE" />} />
-                    <Route path="/owner/etats-des-lieux/:id" element={<EtatDesLieuxForm />} />
                   </Route>
                 </Route>
 
@@ -238,10 +228,6 @@ const App = () => (
 
                     <Route path="/locataire/notifications" element={<LocataireNotificationsPage />} />
 
-                    {/* Etats des Lieux Locataire */}
-                    <Route path="/locataire/etats-des-lieux" element={<EtatsDesLieuxListLocataire />} />
-                    <Route path="/locataire/etats-des-lieux/:id" element={<EtatDesLieuxReview />} />
-                    <Route path="/locataire/bails/:bailId/etats-des-lieux/comparaison" element={<EtatDesLieuxComparison role="LOCATAIRE" />} />
                   </Route>
                 </Route>
 

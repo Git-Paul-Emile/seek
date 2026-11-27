@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Bell, Trash2 } from "lucide-react";
 import { useLocataireAuth } from "@/context/LocataireAuthContext";
-import { useAlerteEdlManquant, useLocataireEcheancier, useLocataireHistorique } from "@/hooks/useLocataireEcheancier";
+import { useLocataireEcheancier, useLocataireHistorique } from "@/hooks/useLocataireEcheancier";
 import { useMessagesBailLocataire } from "@/hooks/useBail";
 import { useLocataireInvitations } from "@/hooks/useBailInvitation";
 import { useContratLocataire } from "@/hooks/useContratLocataire";
@@ -15,7 +15,7 @@ import { CarteLogement } from "@/components/locataire/accueil/CarteLogement";
 import { BlocProchainLoyer } from "@/components/locataire/accueil/BlocProchainLoyer";
 import { DerniersPaiements } from "@/components/locataire/accueil/DerniersPaiements";
 import { MonBail } from "@/components/locataire/accueil/MonBail";
-import { AlerteEtatDesLieux, InvitationsBail, MessagesProprietaire } from "@/components/locataire/accueil/AvisLocataire";
+import { InvitationsBail, MessagesProprietaire } from "@/components/locataire/accueil/AvisLocataire";
 import { ContratDialog, PreavisDialog, ResilierDialog, SupprimerCompteDialog } from "@/components/locataire/accueil/BailDialogs";
 import { trouverBailEnCours } from "@/components/locataire/bailEnCours";
 
@@ -57,7 +57,6 @@ export default function LocataireDashboard() {
   const surChangement = (nom: Fenetre) => (open: boolean) => setFenetre(open ? nom : null);
 
   const { data: echeancier = [] } = useLocataireEcheancier(aUnBail);
-  const { data: alerteEdl } = useAlerteEdlManquant(aUnBail);
   const { data: historique = [] } = useLocataireHistorique();
   const { data: messages = [] } = useMessagesBailLocataire();
   const { data: invitations = [] } = useLocataireInvitations();
@@ -86,11 +85,6 @@ export default function LocataireDashboard() {
               onPayer={ouvrir("paiement")}
             />
             <MessagesProprietaire messages={messagesNonLus} proprietaire={proprietaire} />
-            {alerteEdl && (
-              <AlerteEtatDesLieux
-                titreBien={alerteEdl.bien.titre || alerteEdl.bien.region || alerteEdl.bien.ville || "Votre logement"}
-              />
-            )}
             <DerniersPaiements
               echeancier={echeancier}
               quittanceDisponible={quittances.disponible}

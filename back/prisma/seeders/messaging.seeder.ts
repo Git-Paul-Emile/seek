@@ -65,7 +65,7 @@ export class MessagingSeeder implements Seeder {
     if (existingMsgLocataire < NB_MESSAGES_LOCATAIRE && locataires.length > 0) {
       const data = Array.from({ length: NB_MESSAGES_LOCATAIRE - existingMsgLocataire }, () => ({
         locataireId: pick(locataires).id,
-        titre: pick(['Quittance disponible', 'Rappel de loyer', 'État des lieux', 'Information importante']),
+        titre: pick(['Quittance disponible', 'Rappel de loyer', 'Information importante']),
         corps: 'Message interne généré pour la démonstration de la plateforme SEEK.',
         type: pick(['INFO', 'ALERTE', 'RAPPEL']),
         lu: randomBool(0.5),

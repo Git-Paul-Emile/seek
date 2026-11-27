@@ -912,16 +912,6 @@ paths:
       responses:
         "200":
           description: Documents
-  /api/locataire/auth/etat-des-lieux:
-    get:
-      tags:
-        - Locataire
-      summary: États des lieux
-      security:
-        - bearerAuth: []
-      responses:
-        "200":
-          description: États des lieux
   /api/biens/{id}/bail:
     get:
       tags:
@@ -1052,47 +1042,6 @@ paths:
       responses:
         "200":
           description: Liste des quittances
-  /api/biens/{id}/bail/{bailId}/etat-des-lieux:
-    get:
-      tags:
-        - Baux
-      summary: États des lieux
-      security:
-        - bearerAuth: []
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: string
-        - name: bailId
-          in: path
-          required: true
-          schema:
-            type: string
-      responses:
-        "200":
-          description: États des lieux
-    post:
-      tags:
-        - Baux
-      summary: Créer un état des lieux
-      security:
-        - bearerAuth: []
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: string
-        - name: bailId
-          in: path
-          required: true
-          schema:
-            type: string
-      responses:
-        "201":
-          description: État des lieux créé
   /api/public/auth/register:
     post:
       tags:

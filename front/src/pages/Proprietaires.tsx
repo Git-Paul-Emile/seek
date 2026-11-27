@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { Bell, Building2, Check, ClipboardCheck, FileText, Receipt, Users, type LucideIcon } from "lucide-react";
+import { Bell, Building2, Check, FileText, Receipt, Users, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useOwnerAuth } from "@/context/OwnerAuthContext";
 import { formatMontant } from "@/lib/fcfa";
@@ -12,7 +12,7 @@ const POURCENT = 100;
 
 const ETAPES = [
   { titre: "Publiez", texte: "Votre bien en ligne après vérification par notre équipe, avec photos et prix en FCFA." },
-  { titre: "Gérez", texte: "Baux, locataires et états des lieux au même endroit, depuis votre téléphone." },
+  { titre: "Gérez", texte: "Baux et locataires au même endroit, depuis votre téléphone." },
   { titre: "Encaissez", texte: "Rappels automatiques avant l'échéance, paiements suivis, quittances en PDF." },
 ];
 
@@ -22,7 +22,6 @@ const FONCTIONS: { icon: LucideIcon; titre: string; texte: string }[] = [
   { icon: FileText, titre: "Baux en ligne", texte: "Créez le bail à partir d'un modèle, il reste archivé et consultable." },
   { icon: Receipt, titre: "Loyers et quittances", texte: "Chaque paiement est enregistré, la quittance part en PDF." },
   { icon: Bell, titre: "Retards signalés", texte: "Les loyers en retard ressortent en tête, avec la relance à portée de main." },
-  { icon: ClipboardCheck, titre: "États des lieux", texte: "Pièce par pièce à l'entrée et à la sortie, comparés en fin de bail." },
 ];
 
 function ArcheExemple() {

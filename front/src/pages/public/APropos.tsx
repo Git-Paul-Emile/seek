@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { Bell, ClipboardCheck, FileText, Receipt, ShieldCheck, Smartphone, type LucideIcon } from "lucide-react";
+import { Bell, FileText, Receipt, ShieldCheck, Smartphone, type LucideIcon } from "lucide-react";
 import { Logo } from "@/components/brand/Logo";
 import { Button } from "@/components/ui/button";
 import { useConfigSite } from "@/hooks/useConfigSite";
@@ -15,7 +15,6 @@ const FONCTIONS: { icon: LucideIcon; titre: string; texte: string }[] = [
   { icon: Bell, titre: "Alertes SMS", texte: "Un SMS dès qu'une annonce correspond à vos critères, désactivable à tout moment." },
   { icon: FileText, titre: "Baux en ligne", texte: "Le propriétaire crée le bail, le locataire le retrouve dans son espace." },
   { icon: Receipt, titre: "Loyers et quittances", texte: "Paiements suivis mois par mois, rappels avant l'échéance, quittances en PDF." },
-  { icon: ClipboardCheck, titre: "États des lieux", texte: "Entrée et sortie documentées pièce par pièce, comparées en fin de bail." },
   { icon: Smartphone, titre: "Pensé pour le téléphone", texte: "Mobile money, prix en FCFA, application installable sur l'écran d'accueil." },
 ];
 

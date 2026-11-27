@@ -11,7 +11,6 @@ import {
   Bell,
   CalendarPlus,
   ChevronDown,
-  ClipboardCheck,
   Cigarette,
   Download,
   Edit,
@@ -398,15 +397,6 @@ export default function BienDetail() {
 
   const photos = bien.photos ?? [];
   const statut = bien.statutAnnonce;
-  const etatsDesLieux = bail?.etatsDesLieux ?? [];
-  const hasEdlEntreeValide = etatsDesLieux.some((edl) => edl.type === "ENTREE" && edl.statut === "VALIDE");
-  const hasEdlSortieValide = etatsDesLieux.some((edl) => edl.type === "SORTIE" && edl.statut === "VALIDE");
-  const canRestituerCaution = hasEdlEntreeValide && hasEdlSortieValide;
-  const etatsDesLieuxHref = bail
-    ? etatsDesLieux.length
-      ? `/owner/bails/${bail.id}/etats-des-lieux`
-      : `/owner/bails/${bail.id}/etats-des-lieux/creer?type=ENTREE`
-    : "#";
 
   const options = [
     { label: "Meublé",    value: bien.meuble,    icon: Sofa },
@@ -770,13 +760,6 @@ export default function BienDetail() {
                       <Button variant="outline" onClick={() => { setActiveBailForContrat(bail); setIsContratCreationFlow(false); setShowContratModal(true); }}>
                         <FileText aria-hidden />
                         Voir le contrat
-                      </Button>
-
-                      <Button asChild variant="outline">
-                        <Link to={bail.etatsDesLieux?.length ? `/owner/bails/${bail.id}/etats-des-lieux` : `/owner/bails/${bail.id}/etats-des-lieux/creer?type=ENTREE`}>
-                          <ClipboardCheck aria-hidden />
-                          {bail.etatsDesLieux?.length ? "États des lieux" : "Faire l'état des lieux d'entrée"}
-                        </Link>
                       </Button>
 
                       {/* Prolonger - disponible si ACTIF ou EN_RENOUVELLEMENT */}
@@ -1328,48 +1311,34 @@ export default function BienDetail() {
         title="Restituer la caution"
         description={caution ? `Montant reçu : ${formatFcfa(caution.montant)}.` : undefined}
       >
-        {canRestituerCaution ? (
-          <div className="space-y-5">
-            <FormField label="Montant restitué (FCFA)">
-              <Input type="number" inputMode="numeric" min={0} value={restituerMontant} onChange={(e) => setRestituerMontant(e.target.value)} />
-            </FormField>
-            <FormField label="Motif de la retenue" hint="(si vous gardez une partie)">
-              <Input value={restituerMotif} onChange={(e) => setRestituerMotif(e.target.value)} placeholder="Exemple : réparations, dégradations" />
-            </FormField>
-          </div>
-        ) : (
-          <Avis icone={<Info aria-hidden className="mt-0.5 size-4" />}>
-            La caution ne peut être restituée qu'après les états des lieux d'entrée et de sortie validés.
-          </Avis>
-        )}
+        <div className="space-y-5">
+          <FormField label="Montant restitué (FCFA)">
+            <Input type="number" inputMode="numeric" min={0} value={restituerMontant} onChange={(e) => setRestituerMontant(e.target.value)} />
+          </FormField>
+          <FormField label="Motif de la retenue" hint="(si vous gardez une partie)">
+            <Input value={restituerMotif} onChange={(e) => setRestituerMotif(e.target.value)} placeholder="Exemple : réparations, dégradations" />
+          </FormField>
+        </div>
         <div className="mt-6 grid gap-3 sm:grid-cols-2">
           <Button variant="outline" onClick={() => setRestituerOpen(false)} disabled={restituerCaution.isPending}>
             Annuler
           </Button>
-          {canRestituerCaution ? (
-            <Button
-              disabled={!restituerMontant || restituerCaution.isPending}
-              onClick={() => {
-                if (!bail) return;
-                restituerCaution.mutate(
-                  { bienId: id!, bailId: bail.id, payload: { montantRestitue: parseFloat(restituerMontant), motifRetenue: restituerMotif || undefined } },
-                  {
-                    onSuccess: () => { toast.success("Caution mise à jour"); setRestituerOpen(false); },
-                    onError: (error) => toast.error(messageErreurApi(error, "La restitution n'a pas pu être enregistrée. Réessayez.")),
-                  }
-                );
-              }}
-            >
-              {restituerCaution.isPending && <Loader2 aria-hidden className="animate-spin" />}
-              Confirmer
-            </Button>
-          ) : (
-            <Button asChild variant="soleil">
-              <Link to={etatsDesLieuxHref} onClick={() => setRestituerOpen(false)}>
-                Faire l'état des lieux
-              </Link>
-            </Button>
-          )}
+          <Button
+            disabled={!restituerMontant || restituerCaution.isPending}
+            onClick={() => {
+              if (!bail) return;
+              restituerCaution.mutate(
+                { bienId: id!, bailId: bail.id, payload: { montantRestitue: parseFloat(restituerMontant), motifRetenue: restituerMotif || undefined } },
+                {
+                  onSuccess: () => { toast.success("Caution mise à jour"); setRestituerOpen(false); },
+                  onError: (error) => toast.error(messageErreurApi(error, "La restitution n'a pas pu être enregistrée. Réessayez.")),
+                }
+              );
+            }}
+          >
+            {restituerCaution.isPending && <Loader2 aria-hidden className="animate-spin" />}
+            Confirmer
+          </Button>
         </div>
       </SheetDialog>
 
@@ -1430,7 +1399,7 @@ export default function BienDetail() {
             </p>
             <FormField
               label="Montant restitué (FCFA)"
-              help="Laissez vide si la caution est déjà réglée. La restitution demande des états des lieux d'entrée et de sortie validés."
+              help="Laissez vide si la caution est déjà réglée. Indiquez le montant restitué, même s'il est partiel."
               error={erreurArchiverMontant}
             >
               <Input

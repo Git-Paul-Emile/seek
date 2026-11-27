@@ -40,7 +40,6 @@ import {
 import {
   getMessagesBailOwnerApi,
   marquerMessagesBailOwnerLusApi,
-  getBiensSansEdlApi,
 } from "@/api/ownerAuth";
 
 const QK = "bail";
@@ -369,13 +368,6 @@ export const useMarquerMessagesBailLocataireLus = () => {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["messages-bail-locataire"] }),
   });
 };
-
-export const useBiensSansEdl = () =>
-  useQuery({
-    queryKey: ["biens-sans-edl"],
-    queryFn: getBiensSansEdlApi,
-    staleTime: 30 * 1000,
-  });
 
 // ─── Biens avec loyers en retard ──────────────────────────────────────────────
 

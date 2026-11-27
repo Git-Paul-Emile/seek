@@ -263,7 +263,6 @@ model Bien {
   champsValeurs                BienChampValeur[]
   documents                    DocumentBien[]
   etablissements               Etablissement[]
-  etatsDesLieux                EtatDesLieux[]
   favoris                      Favori[]
   promotionHistories           PromotionHistory[]
   signalements                 Signalement[]
@@ -428,7 +427,6 @@ model Locataire {
   bailInvitations          BailInvitation[]
   bails                    BailLocation[]
   comptePublic             ComptePublic?
-  etatsDesLieux            EtatDesLieux[]
   proprietaire             Proprietaire                  @relation(fields: [proprietaireId], references: [id], onDelete: Cascade)
   passwordResetTokens      LocatairePasswordResetToken[]
   refreshTokens            LocataireRefreshToken[]
@@ -483,7 +481,6 @@ model BailLocation {
   contrat            Contrat?
   depotCaution       DepotCaution?
   echeancier         EcheancierLoyer[]
-  etatsDesLieux      EtatDesLieux[]
   transactions       Transaction[]
 
   @@index([bienId])
@@ -689,7 +686,6 @@ model Proprietaire {
   biens                 Bien[]
   comptePublic          ComptePublic?
   documentsBien         DocumentBien[]
-  etatsDesLieux         EtatDesLieux[]
   locataire             Locataire[]
   messagesInternes      MessageInterne[]
   passwordResetTokens   PasswordResetToken[]
@@ -966,63 +962,6 @@ model Signalement {
   @@index([telephone])
 }
 
-model EtatDesLieux {
-  id              String              @id @default(uuid())
-  bailId          String
-  bienId          String
-  proprietaireId  String
-  locataireId     String
-  type            TypeEtatDesLieux
-  statut          StatutEtatDesLieux  @default(BROUILLON)
-  dateRealisation DateTime            @default(now())
-  dateValidation  DateTime?
-  documentPdf     String?
-  nbCles          Int?
-  createdAt       DateTime            @default(now())
-  updatedAt       DateTime            @updatedAt
-  bail            BailLocation        @relation(fields: [bailId], references: [id], onDelete: Cascade)
-  bien            Bien                @relation(fields: [bienId], references: [id], onDelete: Cascade)
-  locataire       Locataire           @relation(fields: [locataireId], references: [id], onDelete: Cascade)
-  proprietaire    Proprietaire        @relation(fields: [proprietaireId], references: [id], onDelete: Cascade)
-  pieces          PieceEtatDesLieux[]
-
-  @@unique([bailId, type])
-  @@index([bienId])
-  @@index([proprietaireId])
-  @@index([locataireId])
-  @@index([statut])
-}
-
-model PieceEtatDesLieux {
-  id             String                @id @default(uuid())
-  etatDesLieuxId String
-  nom            String
-  createdAt      DateTime              @default(now())
-  updatedAt      DateTime              @updatedAt
-  elements       ElementEtatDesLieux[]
-  etatDesLieux   EtatDesLieux          @relation(fields: [etatDesLieuxId], references: [id], onDelete: Cascade)
-
-  @@index([etatDesLieuxId])
-}
-
-model ElementEtatDesLieux {
-  id                 String                     @id @default(uuid())
-  pieceId            String
-  nom                String
-  etat               EtatElement
-  commentaire        String?
-  photos             String[]
-  estConteste        Boolean                    @default(false)
-  motifContestation  String?
-  photoContestation  String?
-  statutContestation StatutContestationElement?
-  createdAt          DateTime                   @default(now())
-  updatedAt          DateTime                   @updatedAt
-  piece              PieceEtatDesLieux          @relation(fields: [pieceId], references: [id], onDelete: Cascade)
-
-  @@index([pieceId])
-}
-
 enum StatutAnnonce {
   BROUILLON
   EN_ATTENTE
@@ -1093,9 +1032,6 @@ enum TypeNotification {
   VERIFICATION_TELEPHONE
   PAIEMENT_ESPECES_LOCATAIRE
   CONFIRMATION_ESPECES_PROPRIETAIRE
-  ETAT_DES_LIEUX_DISPONIBLE
-  ETAT_DES_LIEUX_VALIDE
-  ETAT_DES_LIEUX_MODIFIE
   ANNONCE_VALIDEE
   ANNONCE_REJETEE
   ANNONCE_MODIFIEE
@@ -1173,34 +1109,6 @@ enum StatutSignalement {
   EN_ATTENTE
   VALIDE
   REJETE
-}
-
-enum TypeEtatDesLieux {
-  ENTREE
-  SORTIE
-}
-
-enum StatutEtatDesLieux {
-  BROUILLON
-  EN_ATTENTE_VALIDATION
-  VALIDE
-  CONTESTE
-  EN_LITIGE
-}
-
-enum StatutContestationElement {
-  EN_ATTENTE
-  RECTIFIE
-  RESERVE
-  REFUSE
-}
-
-enum EtatElement {
-  NEUF
-  BON
-  USAGE
-  MAUVAIS
-  DEGRADE
 }
 
 // ─── Formulaire Dynamique ─────────────────────────────────────────────────────

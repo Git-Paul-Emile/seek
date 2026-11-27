@@ -23,14 +23,11 @@ const TYPE_LABELS: Record<string, string> = {
   ALERTE: "Alerte",
   INVITATION_BAIL: "Invitation à un bail",
   PAIEMENT_ESPECES_LOCATAIRE: "Paiement en espèces",
-  ETAT_DES_LIEUX_DISPONIBLE: "État des lieux à valider",
-  ETAT_DES_LIEUX_VALIDE: "État des lieux validé",
-  ETAT_DES_LIEUX_MODIFIE: "État des lieux mis à jour",
 };
 
 // Pas de rouge : les alertes sont en Soleil avec le triangle (planche « Statuts »).
 const TYPES_ALERTE = ["ALERTE_RETARD", "RESILIATION", "FIN_BAIL", "ALERTE"];
-const TYPES_POSITIFS = ["CONFIRMATION_PAIEMENT", "ETAT_DES_LIEUX_VALIDE"];
+const TYPES_POSITIFS = ["CONFIRMATION_PAIEMENT"];
 
 function apparence(type: string): { icon: LucideIcon; className: string } {
   if (TYPES_ALERTE.includes(type)) return { icon: TriangleAlert, className: "bg-soleil text-encre" };
@@ -39,7 +36,6 @@ function apparence(type: string): { icon: LucideIcon; className: string } {
 }
 
 function destination(type: string) {
-  if (type.startsWith("ETAT_DES_LIEUX_")) return "/locataire/etats-des-lieux";
   if (type.includes("PAIEMENT") || type === "RAPPEL_LOYER" || type === "ALERTE_RETARD") return "/locataire/paiements";
   return "/locataire/dashboard";
 }

@@ -3,12 +3,12 @@ import { Button } from "@/components/ui/button";
 import { usePublicSession } from "@/hooks/usePublicSession";
 
 // Encart propriétaires : l'unique aplat Soleil de l'accueil (publiez, gérez, encaissez).
-// Chaque promesse correspond à une fonction livrée : modération, baux et états des lieux,
+// Chaque promesse correspond à une fonction livrée : modération, baux,
 // rappels de loyer automatiques (cron.service) et quittances PDF.
 
 const ETAPES = [
   { titre: "Publiez", texte: "Votre annonce en ligne après vérification par notre équipe." },
-  { titre: "Gérez", texte: "Baux, locataires et états des lieux, depuis votre téléphone." },
+  { titre: "Gérez", texte: "Baux et locataires, depuis votre téléphone." },
   { titre: "Encaissez", texte: "Rappels automatiques avant l'échéance et quittances en PDF." },
 ];
 

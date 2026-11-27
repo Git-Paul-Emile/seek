@@ -270,53 +270,6 @@ export const marquerMessagesLus = async (req: Request, res: Response): Promise<v
   res.status(StatusCodes.OK).json(jsonResponse({ status: "success", message: "Messages marqués comme lus" }));
 };
 
-export const getBiensSansEdl = async (req: Request, res: Response): Promise<void> => {
-  const proprietaireId = req.owner?.id;
-  if (!proprietaireId) {
-    res.status(StatusCodes.UNAUTHORIZED).json(jsonResponse({ status: "fail", message: "Non authentifié" }));
-    return;
-  }
-
-  const bails = await prisma.bailLocation.findMany({
-    where: {
-      proprietaireId,
-      statut: { in: ["ACTIF", "EN_PREAVIS", "EN_RENOUVELLEMENT", "EN_ATTENTE"] as any[] },
-      etatsDesLieux: {
-        none: { type: "ENTREE" as any },
-      },
-    },
-    select: {
-      id: true,
-      bienId: true,
-      locataireId: true,
-      dateDebutBail: true,
-      bien: {
-        select: {
-          titre: true,
-          ville: true,
-          region: true,
-        },
-      },
-      locataire: {
-        select: {
-          prenom: true,
-          nom: true,
-        },
-      },
-    },
-    orderBy: { dateDebutBail: "desc" },
-  });
-
-  res.status(StatusCodes.OK).json(jsonResponse({
-    status: "success",
-    message: "Biens sans état des lieux récupérés",
-    data: {
-      count: bails.length,
-      items: bails,
-    },
-  }));
-};
-
 // ─── POST /api/owner/auth/verifier-telephone ─────────────────────────────────
 
 export const verifierTelephone = async (req: Request, res: Response): Promise<void> => {

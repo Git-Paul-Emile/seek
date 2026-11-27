@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { ChevronRight, ClipboardCheck, IdCard } from "lucide-react";
+import { ChevronRight, IdCard } from "lucide-react";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { BienVignette } from "@/components/owner/BienVignette";
 import { formatMontant } from "@/lib/fcfa";
@@ -121,7 +121,7 @@ export function ApercuBiensTable({ lignes, moisCourant }: { lignes: LigneBienApe
   );
 }
 
-const ICONES_TACHE = { "etat-des-lieux": ClipboardCheck, identite: IdCard } as const;
+const ICONES_TACHE = { identite: IdCard } as const;
 
 export function ListeAFaire({ taches }: { taches: TacheAFaire[] }) {
   return (

@@ -57,7 +57,7 @@ dotenv.config();
  * 20.  ComptePublic     (dépend de Locataire, Proprietaire)
  * 21.  Engagement       (Favori, VueBien, Signalement, Alerte — dépend de ComptePublic, Bien)
  * 22.  BailInvitation   (dépend de Proprietaire, Bien, Locataire)
- * 23.  BailLocation     (bail + contrat + échéancier + caution + état des lieux — dépend de Proprietaire, Bien, Locataire, ModeleContrat)
+ * 23.  BailLocation     (bail + contrat + échéancier + caution — dépend de Proprietaire, Bien, Locataire, ModeleContrat)
  * 24.  PromotionHistory (dépend de Bien premium, FormulePremium)
  * 25.  Messaging        (Notification, MessageInterne, MessageInterneLocataire)
  * 26.  SessionArtifacts (jetons factices — dépend de Admin, Proprietaire, Locataire, ComptePublic)

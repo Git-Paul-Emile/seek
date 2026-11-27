@@ -39,7 +39,7 @@ export function LocataireAuthLayout({ titre, sousTitre, retour = { to: "/", labe
         <div className="mx-auto aspect-[3/4] w-full max-w-[280px] overflow-hidden rounded-t-full">
           <PropertyIllustration kind="appartement" />
         </div>
-        <p className="text-body-m text-texte2">Déclarez vos paiements, téléchargez vos quittances et suivez vos états des lieux.</p>
+        <p className="text-body-m text-texte2">Déclarez vos paiements et téléchargez vos quittances.</p>
       </aside>
     </div>
   );

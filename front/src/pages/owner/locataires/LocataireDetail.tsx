@@ -424,12 +424,6 @@ export default function LocataireDetail() {
                         Voir le contrat
                       </Button>
                     )}
-                    <Button asChild size="sm" variant="outline">
-                      <Link to={`/owner/bails/${bail.id}/etats-des-lieux`}>
-                        <ClipboardCheck aria-hidden />
-                        États des lieux
-                      </Link>
-                    </Button>
                   </div>
                 </li>
               );

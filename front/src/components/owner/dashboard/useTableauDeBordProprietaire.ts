@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import { useBiens } from "@/hooks/useBien";
-import { useBiensAvecBailActif, useBiensEnRetard, useBiensSansEdl, useTableauDeBord } from "@/hooks/useBail";
+import { useBiensAvecBailActif, useBiensEnRetard, useTableauDeBord } from "@/hooks/useBail";
 import { useVerificationStatus } from "@/hooks/useVerification";
 import { formatFcfa } from "@/lib/fcfa";
 import { referenceBien } from "@/lib/referenceBien";
@@ -32,7 +32,7 @@ export interface TacheAFaire {
   titre: string;
   detail: string;
   to: string;
-  type: "etat-des-lieux" | "identite";
+  type: "identite";
 }
 
 const majuscule = (texte: string) => texte.charAt(0).toUpperCase() + texte.slice(1);
@@ -45,7 +45,6 @@ export function useTableauDeBordProprietaire() {
   const retards = useBiensEnRetard();
   const biens = useBiens();
   const bails = useBiensAvecBailActif();
-  const sansEdl = useBiensSansEdl();
   const verification = useVerificationStatus();
 
   return useMemo(() => {
@@ -91,13 +90,7 @@ export function useTableauDeBordProprietaire() {
       };
     });
 
-    const taches: TacheAFaire[] = (sansEdl.data?.items ?? []).map((item) => ({
-      cle: `edl-${item.id}`,
-      titre: "État des lieux d'entrée",
-      detail: `${item.bien.titre || item.bien.ville || "Bien loué"} · ${item.locataire.prenom} ${item.locataire.nom}`,
-      to: `/owner/bails/${item.id}/etats-des-lieux/creer?type=ENTREE`,
-      type: "etat-des-lieux",
-    }));
+    const taches: TacheAFaire[] = [];
     const statutVerification = verification.data?.statut;
     if (statutVerification && statutVerification !== "VERIFIED" && statutVerification !== "PENDING") {
       taches.push({
@@ -131,5 +124,5 @@ export function useTableauDeBordProprietaire() {
       lignesBiens,
       taches,
     };
-  }, [tableau.data, tableau.isLoading, tableau.isError, retards.data, biens.data, biens.isLoading, bails.data, sansEdl.data, verification.data]);
+  }, [tableau.data, tableau.isLoading, tableau.isError, retards.data, biens.data, biens.isLoading, bails.data, verification.data]);
 }

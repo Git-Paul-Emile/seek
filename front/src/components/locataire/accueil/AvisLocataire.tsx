@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Check, ClipboardCheck, Loader2, MessageSquare, Send, X } from "lucide-react";
+import { Check, Loader2, MessageSquare, X } from "lucide-react";
 import { toast } from "sonner";
 import type { MessageBailLocataire } from "@/api/locataireAuth";
 import type { BailInvitation } from "@/api/bailInvitation";
@@ -8,14 +8,12 @@ import { formatFcfa } from "@/lib/fcfa";
 import { formatDateLongue } from "@/lib/dates";
 import { useMarquerMessagesBailLocataireLus } from "@/hooks/useBail";
 import { useAccepterInvitation, useRefuserInvitation } from "@/hooks/useBailInvitation";
-import { useDemanderEtatDesLieux } from "@/hooks/useLocataireEcheancier";
 
 const VOYELLE_INITIALE = /^[aeiouyhàâéèêëîïôöûü]/i;
 /** « d'Aminata », « de Moussa ». */
 const de = (nom: string) => (VOYELLE_INITIALE.test(nom) ? `d'${nom}` : `de ${nom}`);
 
-// Avis de l'accueil locataire : messages du propriétaire (planche 34), état des lieux
-// à planifier et invitations à rejoindre un bail.
+// Avis de l'accueil locataire : messages du propriétaire et invitations à rejoindre un bail.
 
 export function MessagesProprietaire({ messages, proprietaire }: { messages: MessageBailLocataire[]; proprietaire?: string }) {
   const marquerLus = useMarquerMessagesBailLocataireLus();
@@ -44,36 +42,6 @@ export function MessagesProprietaire({ messages, proprietaire }: { messages: Mes
           </button>
         </article>
       ))}
-    </section>
-  );
-}
-
-export function AlerteEtatDesLieux({ titreBien }: { titreBien: string }) {
-  const demanderEdl = useDemanderEtatDesLieux();
-  const demander = () =>
-    demanderEdl.mutate(undefined, {
-      onSuccess: (data) =>
-        toast.success(data.sent ? "Demande envoyée à votre propriétaire" : "Une demande a déjà été envoyée récemment"),
-      onError: () => toast.error("La demande n'a pas pu être envoyée. Réessayez."),
-    });
-
-  return (
-    <section className="grid gap-4 rounded-card border border-filet bg-white p-5 lg:grid-cols-[1fr_auto] lg:items-center">
-      <div className="flex items-start gap-4">
-        <span className="flex size-11 shrink-0 items-center justify-center rounded-control bg-baobab-100 text-baobab">
-          <ClipboardCheck aria-hidden className="size-5" />
-        </span>
-        <div>
-          <h2 className="text-title font-semibold text-encre">État des lieux d'entrée à planifier</h2>
-          <p className="mt-1 text-body-m text-texte2">
-            {titreBien} : demandez à votre propriétaire de lancer l'état des lieux d'entrée.
-          </p>
-        </div>
-      </div>
-      <Button variant="outline" onClick={demander} disabled={demanderEdl.isPending}>
-        {demanderEdl.isPending ? <Loader2 aria-hidden className="animate-spin" /> : <Send aria-hidden />}
-        Demander l'état des lieux
-      </Button>
     </section>
   );
 }

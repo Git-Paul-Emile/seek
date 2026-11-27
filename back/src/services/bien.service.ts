@@ -239,7 +239,7 @@ export const getBienById = async (id: string) => {
   return BienRepository.getBienById(id);
 };
 
-// ─── Nettoyage Cloudinary d'un bien (photos + documents + photos état des lieux) ──
+// ─── Nettoyage Cloudinary d'un bien (photos + documents) ──────────────────────
 
 const deleteCloudinaryForBien = async (bienId: string): Promise<void> => {
   const [bien, docs] = await Promise.all([

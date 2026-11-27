@@ -43,7 +43,6 @@ import proprietairesRouter, { ownerScoreRouter } from "../routes/trustScore.rout
 import monetisationRouter from "../routes/monetisation.routes.js";
 import ownerBailRouter from "../routes/ownerBail.routes.js";
 import signalementRouter from "../routes/signalement.routes.js";
-import etatDesLieuxRouter from "../routes/etat-des-lieux.routes.js";
 import configSiteRouter from "../routes/configSite.routes.js";
 import pageLegaleRouter from "../routes/pageLegale.routes.js";
 import { ownerNotifRouter, locataireNotifRouter, adminNotifRouter } from "../routes/notificationInApp.routes.js";
@@ -226,9 +225,6 @@ app.use('/api/suspension', suspensionRouter);
 
 // Signalements (public & admin)
 app.use('/api/signalements', signalementRouter);
-
-// États des lieux (owner & locataire)
-app.use('/api/etats-des-lieux', etatDesLieuxRouter);
 
 // Documents des biens (owner)
 app.use('/api/biens/:bienId/documents', documentBienRouter);
