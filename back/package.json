@@ -9,7 +9,7 @@
     "test:ui": "vitest --ui",
     "test:coverage": "vitest run --coverage",
     "dev": "tsx watch src/index.ts",
-    "dev:local": "PORT=3003 DATABASE_URL=\"mysql://app_user:app_pass@127.0.0.1:3306/esca_odc\" node --loader ts-node/esm src/index.ts",
+    "dev:local": "npm run dev",
     "dev:watch": "node --loader ts-node/esm --watch src/index.ts",
     "build": "npx prisma generate && tsc && mkdir -p dist/generated && cp -r src/generated/prisma/* dist/generated/ && rm -f dist/generated/query_engine-*.node.tmp*",
     "start": "node dist/index.js",
