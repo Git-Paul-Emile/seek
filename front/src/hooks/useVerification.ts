@@ -3,6 +3,7 @@ import {
   getVerificationStatusApi,
   submitVerificationApi,
   cancelVerificationApi,
+  startDiditVerificationApi,
   type VerificationStatus,
   type SubmitVerificationPayload,
 } from "@/api/ownerAuth";
@@ -15,6 +16,19 @@ export function useVerificationStatus() {
       return data.data;
     },
     staleTime: 1000 * 60 * 5, // 5 minutes
+    refetchOnMount: "always",
+    refetchInterval: (query) => query.state.data?.statut === "PENDING" ? 15_000 : false,
+  });
+}
+
+export function useStartDiditVerification() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (consentAccepted: boolean) => startDiditVerificationApi(consentAccepted),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["ownerVerification"] });
+    },
   });
 }
 

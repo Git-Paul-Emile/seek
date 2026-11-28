@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { Loader2, ZoomIn } from "lucide-react";
+import { ExternalLink, Loader2, ZoomIn } from "lucide-react";
 import type { PendingVerification } from "@/api/ownerAuth";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/Chip";
@@ -64,6 +64,7 @@ export function PanneauVerification({ verification, validationEnCours, rejetEnCo
   const idErreur = useId();
   const pieces = verification.verification;
   const cni = pieces?.typePiece === "CNI";
+  const didit = pieces?.typePiece === "DIDIT";
   const toutCoche = Object.values(coches).every(Boolean);
   const enCours = validationEnCours || rejetEnCours;
 
@@ -90,6 +91,20 @@ export function PanneauVerification({ verification, validationEnCours, rejetEnCo
         </div>
       </div>
 
+      {didit ? (
+        <section className="space-y-4 rounded-card border border-filet bg-surface p-4">
+          <div>
+            <p className="text-body-m font-semibold text-encre">Vérification traitée par Didit</p>
+            <p className="mt-1 text-body-m text-texte2">Statut : <span className="font-semibold text-encre">{pieces?.diditStatus ?? "In Review"}</span></p>
+            {pieces?.diditSessionId && <p className="mt-2 break-all font-mono text-caption text-texte2">Session : {pieces.diditSessionId}</p>}
+          </div>
+          <p className="text-body-m text-texte2">La décision finale est synchronisée automatiquement depuis le webhook signé de Didit.</p>
+          <a href="https://business.didit.me" target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-2 font-semibold text-baobab hover:underline">
+            Ouvrir la console Didit <ExternalLink aria-hidden className="size-4" />
+          </a>
+        </section>
+      ) : (
+      <>
       <div className="grid gap-4 sm:grid-cols-2">
         {pieces?.pieceIdentiteRecto && (
           <Piece
@@ -162,6 +177,8 @@ export function PanneauVerification({ verification, validationEnCours, rejetEnCo
         </Button>
       </div>
       {!toutCoche && <p className="-mt-3 text-caption text-texte2">Cochez toute la liste de contrôle pour pouvoir valider.</p>}
+      </>
+      )}
     </div>
   );
 }

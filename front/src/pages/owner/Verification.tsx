@@ -1,20 +1,13 @@
-import { useId } from "react";
+import { useId, useState } from "react";
 import { Link } from "react-router-dom";
-import { CreditCard, Loader2, Upload } from "lucide-react";
+import { ExternalLink, Loader2, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
-import { useVerificationStatus, useSubmitVerification, useCancelVerification } from "@/hooks/useVerification";
-import { useDepotVerification, type DocumentVerification, type TypePieceVerification } from "@/hooks/useDepotVerification";
-import { uploadVerificationImageApi } from "@/api/ownerAuth";
+import { useVerificationStatus, useStartDiditVerification, useCancelVerification } from "@/hooks/useVerification";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/FieldError";
 import { SkForm } from "@/components/ui/Skeleton";
 import { StatusBadge, type StatusTone } from "@/components/ui/StatusBadge";
-import { TuileDocument } from "@/components/ui/TuileDocument";
 import { formatDateLongue } from "@/lib/dates";
-import { cn } from "@/lib/utils";
-
-// Vérification d'identité du propriétaire, au modèle de celle du locataire (lot 3) : statut,
-// motif éventuel du refus, puis le dépôt des pièces. La revue est faite par Seek.
 
 type Statut = "NOT_VERIFIED" | "PENDING" | "VERIFIED" | "REJECTED";
 
@@ -22,76 +15,66 @@ const STATUTS: Record<Statut, { label: string; tone: StatusTone; texte: string }
   NOT_VERIFIED: {
     label: "Non vérifiée",
     tone: "neutre",
-    texte: "Envoyez une photo de votre pièce et un selfie. Un administrateur de Seek les vérifie, en général sous 24 à 48 heures.",
+    texte: "Vérifiez votre identité avec Didit pour activer le badge de confiance sur vos annonces.",
   },
-  PENDING: { label: "En attente", tone: "attente", texte: "Un administrateur examine vos documents. Vous serez prévenu de sa décision." },
+  PENDING: { label: "En attente", tone: "attente", texte: "La vérification Didit est en cours. Le résultat sera actualisé automatiquement ici." },
   VERIFIED: { label: "Vérifiée", tone: "positif", texte: "Votre identité est vérifiée. Le badge de confiance est actif sur vos annonces." },
-  REJECTED: { label: "Refusée", tone: "alerte", texte: "Vos documents n'ont pas été acceptés. Corrigez-les et renvoyez-les." },
+  REJECTED: { label: "Refusée", tone: "alerte", texte: "Didit n'a pas pu confirmer votre identité. Vous pouvez recommencer la vérification." },
 };
 
-const PIECES: { value: TypePieceVerification; label: string }[] = [
-  { value: "CNI", label: "Carte d'identité" },
-  { value: "PASSEPORT", label: "Passeport" },
-];
+function FormulaireDidit() {
+  const [consentement, setConsentement] = useState(false);
+  const [erreur, setErreur] = useState<string>();
+  const idConsentement = useId();
+  const demarrer = useStartDiditVerification();
 
-function FormulaireDepot() {
-  const soumettre = useSubmitVerification();
-  const depot = useDepotVerification({
-    televerser: uploadVerificationImageApi,
-    soumettre: (pieces) => soumettre.mutateAsync(pieces),
-    messageSucces: "Demande envoyée. Un administrateur va vérifier vos documents.",
-  });
-  const idErreurConditions = useId();
-  const tuile = (document: DocumentVerification) => ({
-    fichier: depot.fichiers[document],
-    erreur: depot.erreurs[document],
-    onChoisir: (liste: FileList | null) => depot.choisirFichier(document, liste),
-    onRetirer: () => depot.retirerFichier(document),
-  });
+  const lancerVerification = () => {
+    if (!consentement) {
+      setErreur("Veuillez confirmer votre accord avant de continuer.");
+      return;
+    }
+    setErreur(undefined);
+    demarrer.mutate(true, {
+      onSuccess: ({ data }) => window.location.assign(data.data.url),
+      onError: () => toast.error("Didit n'a pas pu démarrer la vérification. Réessayez dans quelques instants."),
+    });
+  };
 
   return (
     <div className="mt-6 space-y-5 border-t border-filet pt-6">
-      <fieldset>
-        <legend className="mb-3 text-body-m font-semibold text-encre">Pièce d'identité</legend>
-        <div className="grid grid-cols-2 gap-3">
-          {PIECES.map(({ value, label }) => {
-            const choisi = depot.typePiece === value;
-            return (
-              <label
-                key={value}
-                className={cn(
-                  "flex min-h-12 cursor-pointer items-center gap-3 rounded-control border px-3",
-                  choisi ? "border-2 border-baobab bg-baobab-100 px-[11px] text-baobab" : "border-filet text-encre",
-                )}
-              >
-                <input type="radio" name="type-piece" checked={choisi} onChange={() => depot.setTypePiece(value)} className="size-5 accent-baobab" />
-                <CreditCard aria-hidden className="size-5 shrink-0" strokeWidth={1.75} />
-                <span className="text-body-m font-semibold">{label}</span>
-              </label>
-            );
-          })}
-        </div>
-      </fieldset>
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        <TuileDocument libelle={depot.versoRequis ? "Recto de la carte" : "Page d'identité du passeport"} {...tuile("recto")} />
-        {depot.versoRequis && <TuileDocument libelle="Verso de la carte" {...tuile("verso")} />}
-        <TuileDocument libelle="Selfie avec la pièce" selfie {...tuile("selfie")} />
+      <div className="rounded-control bg-surface p-4 text-body-m text-texte2">
+        <p className="font-semibold text-encre">Vérification sécurisée par Didit</p>
+        <p className="mt-1">Vous serez redirigé vers Didit pour confirmer votre identité. Seek conserve le statut et la référence de session ; vos documents restent chez Didit.</p>
       </div>
       <div>
-        <label className="flex cursor-pointer items-start gap-3 text-body-m text-encre">
+        <label htmlFor={idConsentement} className="flex cursor-pointer items-start gap-3 text-body-m text-encre">
           <input
+            id={idConsentement}
             type="checkbox"
-            checked={depot.conditionsAcceptees}
-            onChange={(event) => depot.accepterConditions(event.target.checked)}
+            checked={consentement}
+            aria-describedby={erreur ? `${idConsentement}-error` : undefined}
+            onChange={(event) => {
+              setConsentement(event.target.checked);
+              if (event.target.checked) setErreur(undefined);
+            }}
             className="mt-0.5 size-5 shrink-0 accent-baobab"
           />
-          Je certifie que ces documents sont authentiques et me concernent.
+          <span>
+            J'accepte que Didit traite mes données et documents d'identité afin de vérifier mon identité. J'ai lu la{" "}
+            <a href="https://didit.me/terms/verification-privacy-notice/" target="_blank" rel="noreferrer" className="font-semibold text-baobab underline">
+              notice de confidentialité
+            </a>{" "}et les{" "}
+            <a href="https://didit.me/terms/identity-verification/" target="_blank" rel="noreferrer" className="font-semibold text-baobab underline">
+              conditions de vérification
+            </a>.
+          </span>
         </label>
-        {depot.erreurs.conditions && <FieldError id={idErreurConditions}>{depot.erreurs.conditions}</FieldError>}
+        {erreur && <FieldError id={`${idConsentement}-error`}>{erreur}</FieldError>}
       </div>
-      <Button className="w-full sm:w-auto" onClick={depot.envoyer} disabled={depot.envoiEnCours}>
-        {depot.envoiEnCours ? <Loader2 aria-hidden className="animate-spin" /> : <Upload aria-hidden />}
-        {depot.envoiEnCours ? "Envoi des documents…" : "Envoyer pour vérification"}
+      <Button className="w-full sm:w-auto" onClick={lancerVerification} disabled={demarrer.isPending}>
+        {demarrer.isPending ? <Loader2 aria-hidden className="animate-spin" /> : <ShieldCheck aria-hidden />}
+        {demarrer.isPending ? "Préparation de la vérification…" : "Continuer avec Didit"}
+        {!demarrer.isPending && <ExternalLink aria-hidden className="size-4" />}
       </Button>
     </div>
   );
@@ -102,7 +85,11 @@ export default function OwnerVerification() {
   const annuler = useCancelVerification();
   const statut: Statut = status?.statut ?? "NOT_VERIFIED";
   const { label, tone, texte } = STATUTS[statut];
-  const peutDeposer = statut === "NOT_VERIFIED" || statut === "REJECTED";
+  const didit = status?.documents?.typePiece === "DIDIT";
+  const texteStatut = statut === "PENDING" && !didit
+    ? "Un administrateur examine vos documents. Vous serez prévenu de sa décision."
+    : texte;
+  const peutDemarrer = statut === "NOT_VERIFIED" || statut === "REJECTED";
 
   const annulerDemande = () =>
     annuler.mutate(undefined, {
@@ -125,26 +112,24 @@ export default function OwnerVerification() {
       ) : (
         <section aria-labelledby="titre-verification" className="rounded-card bg-white p-5 lg:p-6">
           <div className="grid grid-cols-[1fr_auto] items-center gap-3">
-            <h2 id="titre-verification" className="font-display text-h3 font-bold text-encre">
-              Votre dossier
-            </h2>
+            <h2 id="titre-verification" className="font-display text-h3 font-bold text-encre">Votre dossier</h2>
             <StatusBadge tone={tone}>{label}</StatusBadge>
           </div>
-          <p className="mt-3 text-body-m text-texte2">{texte}</p>
+          <p className="mt-3 text-body-m text-texte2">{texteStatut}</p>
+          {statut === "PENDING" && status?.documents?.diditStatus && (
+            <p className="mt-2 text-body-m text-texte2">Statut Didit : <span className="font-semibold text-encre">{status.documents.diditStatus}</span></p>
+          )}
           {statut === "VERIFIED" && status?.verifiedAt && <p className="mt-2 text-body-m text-texte2">Vérifiée le {formatDateLongue(status.verifiedAt)}.</p>}
           {statut === "REJECTED" && status?.documents?.motifRejet && (
-            <p className="mt-4 rounded-control bg-soleil-100 p-4 text-body-m text-encre">
-              <span className="font-semibold">Motif : </span>
-              {status.documents.motifRejet}
-            </p>
+            <p className="mt-4 rounded-control bg-soleil-100 p-4 text-body-m text-encre"><span className="font-semibold">Motif : </span>{status.documents.motifRejet}</p>
           )}
-          {statut === "PENDING" && (
+          {statut === "PENDING" && !didit && (
             <Button variant="outline" className="mt-4 w-full sm:w-auto" onClick={annulerDemande} disabled={annuler.isPending}>
               {annuler.isPending && <Loader2 aria-hidden className="animate-spin" />}
               Annuler la demande
             </Button>
           )}
-          {peutDeposer && <FormulaireDepot />}
+          {peutDemarrer && <FormulaireDidit />}
         </section>
       )}
     </div>

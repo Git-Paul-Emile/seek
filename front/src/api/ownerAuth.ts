@@ -62,6 +62,7 @@ export interface VerificationStatus {
     pieceIdentiteVerso: string | null;
     selfie: string | null;
     conditionsAcceptees: boolean;
+    diditStatus?: string | null;
     motifRejet?: string | null;
     traitePar?: string | null;
     dateTraitement?: string | null;
@@ -133,6 +134,18 @@ export const resendOwnerOtpPublicApi = (proprietaireId: string) =>
 
 export const getVerificationStatusApi = () =>
   verificationApi.get<{ status: string; data: VerificationStatus }>("/verification");
+
+export interface DiditSession {
+  sessionId: string;
+  url: string;
+  diditStatus: string;
+}
+
+export const startDiditVerificationApi = (consentAccepted: boolean) =>
+  verificationApi.post<{ status: string; data: DiditSession }>(
+    "/verification/didit/session",
+    { consentAccepted },
+  );
 
 export const submitVerificationApi = (payload: SubmitVerificationPayload) =>
   verificationApi.post<{ status: string; message: string; data: VerificationStatus }>(
@@ -229,6 +242,8 @@ export interface PendingVerification {
     pieceIdentiteVerso: string | null;
     selfie: string | null;
     conditionsAcceptees: boolean;
+    diditSessionId: string | null;
+    diditStatus: string | null;
     motifRejet: string | null;
     traitePar: string | null;
     dateTraitement: string | null;

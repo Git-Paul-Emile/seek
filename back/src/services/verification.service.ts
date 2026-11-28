@@ -1,5 +1,7 @@
 import { prisma } from "../config/database.js";
 import { AppError } from "../utils/AppError.js";
+import { getFrontendBaseUrl } from "../config/external.js";
+import { createDiditSession, type DiditWebhookEvent } from "./didit.service.js";
 import { emitVerificationSubmitted } from "./socket.service.js";
 import { envoyerNotification } from "./notification.service.js";
 
@@ -13,6 +15,7 @@ export interface VerificationStatus {
     pieceIdentiteVerso: string | null;
     selfie: string | null;
     conditionsAcceptees: boolean;
+    diditStatus?: string | null;
     motifRejet?: string | null;
     traitePar?: string | null;
     dateTraitement?: Date | null;
@@ -35,6 +38,8 @@ export interface ProprietaireWithVerification {
     pieceIdentiteVerso: string | null;
     selfie: string | null;
     conditionsAcceptees: boolean;
+    diditSessionId: string | null;
+    diditStatus: string | null;
     motifRejet: string | null;
     traitePar: string | null;
     dateTraitement: Date | null;
@@ -69,6 +74,7 @@ export const verificationService = {
             pieceIdentiteVerso: proprietaire.verification.pieceIdentiteVerso,
             selfie: proprietaire.verification.selfie,
             conditionsAcceptees: proprietaire.verification.conditionsAcceptees,
+            diditStatus: proprietaire.verification.diditStatus,
             motifRejet: proprietaire.verification.motifRejet,
             traitePar: proprietaire.verification.traitePar,
             dateTraitement: proprietaire.verification.dateTraitement,
@@ -93,7 +99,9 @@ export const verificationService = {
       },
     });
 
-    return proprietaires.map((p) => ({
+    return proprietaires
+      .filter((p) => !p.verification?.diditSessionId || p.verification.diditStatus === "In Review")
+      .map((p) => ({
       id: p.id,
       prenom: p.prenom,
       nom: p.nom,
@@ -110,13 +118,15 @@ export const verificationService = {
             pieceIdentiteVerso: p.verification.pieceIdentiteVerso,
             selfie: p.verification.selfie,
             conditionsAcceptees: p.verification.conditionsAcceptees,
+            diditSessionId: p.verification.diditSessionId,
+            diditStatus: p.verification.diditStatus,
             motifRejet: p.verification.motifRejet,
             traitePar: p.verification.traitePar,
             dateTraitement: p.verification.dateTraitement,
             createdAt: p.verification.createdAt,
           }
         : null,
-    }));
+      }));
   },
 
   /**
@@ -179,6 +189,135 @@ export const verificationService = {
     emitVerificationSubmitted(proprietaireId).catch(() => null);
 
     return this.getStatus(proprietaireId);
+  },
+
+  /** Démarre la vérification KYC Didit pour un propriétaire ayant accepté les notices. */
+  async startDiditVerification(proprietaireId: string, consentAccepted: boolean) {
+    if (!consentAccepted) {
+      throw new AppError("Votre accord est requis pour démarrer la vérification Didit", 400);
+    }
+
+    const proprietaire = await prisma.proprietaire.findUnique({ where: { id: proprietaireId } });
+    if (!proprietaire) throw new AppError("Propriétaire non trouvé", 404);
+    if (proprietaire.statutVerification === "VERIFIED") {
+      throw new AppError("Votre compte est déjà vérifié", 400);
+    }
+
+    const session = await createDiditSession(
+      proprietaireId,
+      `${getFrontendBaseUrl()}/owner/verification?didit=return`,
+    );
+    const maintenant = new Date();
+
+    await prisma.$transaction([
+      prisma.verificationDocuments.upsert({
+        where: { proprietaireId },
+        create: {
+          proprietaireId,
+          typePiece: "DIDIT",
+          conditionsAcceptees: true,
+          diditSessionId: session.session_id,
+          diditStatus: session.status,
+          diditConsentAt: maintenant,
+        },
+        update: {
+          typePiece: "DIDIT",
+          pieceIdentiteRecto: null,
+          pieceIdentiteVerso: null,
+          selfie: null,
+          conditionsAcceptees: true,
+          diditSessionId: session.session_id,
+          diditStatus: session.status,
+          diditConsentAt: maintenant,
+          diditStatusUpdatedAt: null,
+          motifRejet: null,
+          traitePar: null,
+          dateTraitement: null,
+        },
+      }),
+      prisma.proprietaire.update({
+        where: { id: proprietaireId },
+        data: { statutVerification: "PENDING", verifiedAt: null },
+      }),
+    ]);
+
+    return { sessionId: session.session_id, url: session.url, diditStatus: session.status };
+  },
+
+  /** Traite les décisions Didit uniquement pour la session active du propriétaire lié. */
+  async applyDiditWebhook(event: DiditWebhookEvent): Promise<void> {
+    if (event.webhook_type !== "status.updated") return;
+    if (!event.session_id || !event.vendor_data || !event.status) return;
+
+    const workflowId = process.env.DIDIT_WORKFLOW_ID?.trim();
+    if (workflowId && event.workflow_id && event.workflow_id !== workflowId) return;
+
+    const verification = await prisma.verificationDocuments.findUnique({
+      where: { diditSessionId: event.session_id },
+    });
+    if (!verification || verification.proprietaireId !== event.vendor_data) return;
+
+    const proprietaire = await prisma.proprietaire.findUnique({ where: { id: verification.proprietaireId } });
+    if (!proprietaire) return;
+
+    const eventDate = typeof event.created_at === "number" && Number.isFinite(event.created_at)
+      ? new Date(event.created_at * 1000)
+      : new Date();
+    if (verification.diditStatusUpdatedAt && eventDate < verification.diditStatusUpdatedAt) return;
+
+    const mappedStatuses: Record<string, "NOT_VERIFIED" | "PENDING" | "VERIFIED" | "REJECTED"> = {
+      "Not Started": "PENDING",
+      "In Progress": "PENDING",
+      "In Review": "PENDING",
+      Resubmitted: "PENDING",
+      Approved: "VERIFIED",
+      Declined: "REJECTED",
+      Abandoned: "NOT_VERIFIED",
+      Expired: "NOT_VERIFIED",
+      "Kyc Expired": "NOT_VERIFIED",
+    };
+    const mappedStatus = mappedStatuses[event.status];
+
+    await prisma.$transaction(async (tx) => {
+      await tx.verificationDocuments.update({
+        where: { id: verification.id },
+        data: {
+          diditStatus: event.status,
+          diditStatusUpdatedAt: eventDate,
+          ...(event.status === "Approved"
+            ? { motifRejet: null, traitePar: "DIDIT", dateTraitement: eventDate }
+            : event.status === "Declined"
+              ? { motifRejet: "Didit n'a pas approuvé cette vérification. Vous pouvez réessayer.", traitePar: "DIDIT", dateTraitement: eventDate }
+              : {}),
+        },
+      });
+
+      if (mappedStatus) {
+        await tx.proprietaire.update({
+          where: { id: verification.proprietaireId },
+          data: {
+            statutVerification: mappedStatus,
+            ...(mappedStatus === "VERIFIED" ? { verifiedAt: eventDate } : mappedStatus === "NOT_VERIFIED" || mappedStatus === "REJECTED" ? { verifiedAt: null } : {}),
+          },
+        });
+      }
+    });
+
+    if (event.status === "In Review" && verification.diditStatus !== "In Review") {
+      emitVerificationSubmitted(verification.proprietaireId).catch(() => null);
+    }
+
+    if (event.status === "Approved" && proprietaire.statutVerification !== "VERIFIED") {
+      envoyerNotification({
+        type: "ALERTE",
+        telephone: proprietaire.telephone,
+        email: proprietaire.email ?? undefined,
+        sujet: "Compte vérifié – Badge confiance activé",
+        contenu: "Félicitations ! Didit a vérifié votre identité. Votre badge de confiance est maintenant actif sur vos annonces.",
+        proprietaireId: proprietaire.id,
+        noSmsEmail: true,
+      }).catch(() => null);
+    }
   },
 
   /**

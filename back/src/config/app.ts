@@ -118,7 +118,7 @@ app.options(/.*/, cors(corsOptions));
 // Rate limiting global
 app.use(limiteurGlobal);
 
-// Le webhook SASPay doit conserver les octets exacts reçus pour vérifier sa signature.
+// Les webhooks fournisseurs doivent conserver les octets reçus pour vérifier leurs signatures.
 app.use("/api/webhooks", express.raw({ type: "application/json", limit: "64kb" }), webhookRouter);
 
 // ============= PARSERS =============

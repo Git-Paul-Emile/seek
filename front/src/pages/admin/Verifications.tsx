@@ -16,7 +16,10 @@ import { EnTeteAdmin, Initiales, LigneChargement, LigneMessage, Tableau, Td, Tet
 const NB_COLONNES = 4;
 const VIDE = "Aucune demande en attente. Toutes les vérifications sont traitées.";
 
-const piece = (verification: PendingVerification) => (verification.verification?.typePiece === "CNI" ? "Carte d'identité" : "Passeport");
+const piece = (verification: PendingVerification) => {
+  if (verification.verification?.typePiece === "DIDIT") return "Didit";
+  return verification.verification?.typePiece === "CNI" ? "Carte d'identité" : "Passeport";
+};
 const dateSoumission = (valeur: string) => format(new Date(valeur), "dd/MM · HH:mm");
 
 export default function AdminVerificationsPage() {
@@ -101,7 +104,7 @@ export default function AdminVerificationsPage() {
                   <Td>{piece(verification)}</Td>
                   <Td className="whitespace-nowrap tabular-nums text-texte2">{dateSoumission(verification.createdAt)}</Td>
                   <Td>
-                    <StatusBadge tone="attente">À vérifier</StatusBadge>
+                    <StatusBadge tone="attente">{verification.verification?.typePiece === "DIDIT" ? "En revue Didit" : "À vérifier"}</StatusBadge>
                   </Td>
                 </Tr>
               ))

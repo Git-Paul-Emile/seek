@@ -650,6 +650,10 @@ model VerificationDocuments {
   pieceIdentiteVerso  String?
   selfie              String?
   conditionsAcceptees Boolean      @default(false)
+  diditSessionId       String?      @unique
+  diditStatus          String?
+  diditConsentAt       DateTime?
+  diditStatusUpdatedAt DateTime?
   motifRejet          String?
   traitePar           String?
   dateTraitement      DateTime?

@@ -4,12 +4,12 @@ import mapboxgl from "mapbox-gl";
 import "mapbox-gl/dist/mapbox-gl.css";
 import { LocateFixed, Minus, Plus, Search } from "lucide-react";
 import type { Bien } from "@/api/bien";
-import { ApercuBien, MarqueurPrix, type BienCarte } from "@/components/carte/CarteMarqueurs";
+import { ApercuBien, type BienCarte } from "@/components/carte/CarteMarqueurs";
 import { lireAnnoncesVues } from "@/lib/annoncesVues";
 import { cn } from "@/lib/utils";
 
-// Carte de la charte (planche « Recherche et carte ») : marqueurs de prix, actif en Baobab,
-// Premium en Soleil, déjà vu en gris, regroupements en disque. Carte épurée : mer en teinte
+// Carte de la charte (planche « Recherche et carte ») : aperçus des biens avec prix,
+// actif en Baobab, Premium en Soleil, déjà vu en gris, regroupements en disque. Carte épurée : mer en teinte
 // Baobab, routes blanches, aucun commerce affiché.
 
 const TOKEN = import.meta.env.VITE_MAPBOX_TOKEN as string;
@@ -61,7 +61,6 @@ interface CarteAnnoncesProps {
 export default function CarteAnnonces({ items, proximityPoint, highlightedId, onSearchArea, className }: CarteAnnoncesProps) {
   const mapRef = useRef<MapRef | null>(null);
   const [zoom, setZoom] = useState(12);
-  const [selection, setSelection] = useState<BienCarte | null>(null);
   const [deplacee, setDeplacee] = useState(false);
   const [chargee, setChargee] = useState(false);
   const vues = useMemo(() => lireAnnoncesVues(), []);
@@ -118,7 +117,6 @@ export default function CarteAnnonces({ items, proximityPoint, highlightedId, on
         }}
         onZoom={(event) => setZoom(event.viewState.zoom)}
         onDragEnd={() => setDeplacee(true)}
-        onClick={() => setSelection(null)}
         attributionControl
       >
         {proximityPoint && (
@@ -146,7 +144,7 @@ export default function CarteAnnonces({ items, proximityPoint, highlightedId, on
             );
           }
           const bien = groupe.biens[0];
-          const actif = bien.id === highlightedId || bien.id === selection?.id;
+          const actif = bien.id === highlightedId;
           return (
             <Marker
               key={bien.id}
@@ -154,22 +152,11 @@ export default function CarteAnnonces({ items, proximityPoint, highlightedId, on
               latitude={bien.latitude}
               anchor="bottom"
               style={{ zIndex: actif ? 10 : 1 }}
-              onClick={(event) => {
-                event.originalEvent.stopPropagation();
-                setSelection(bien);
-              }}
             >
-              <button type="button" aria-label={`${bien.titre ?? "Annonce"}, voir l'aperçu`} className="cursor-pointer">
-                <MarqueurPrix bien={bien} actif={actif} vu={vues.has(bien.id)} />
-              </button>
+              <ApercuBien bien={bien} actif={actif} vu={vues.has(bien.id)} />
             </Marker>
           );
         })}
-        {selection && (
-          <Marker longitude={selection.longitude} latitude={selection.latitude} anchor="bottom" offset={[0, -40]} style={{ zIndex: 20 }}>
-            <ApercuBien bien={selection} />
-          </Marker>
-        )}
       </Map>
 
       {onSearchArea && deplacee && (

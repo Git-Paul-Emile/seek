@@ -47,6 +47,19 @@ router.get(
   })
 );
 
+// POST /api/owner/verification/didit/session - Crée une session KYC Didit
+router.post(
+  "/didit/session",
+  authenticateOwner,
+  controllerWrapper(async (req, res) => {
+    const session = await verificationService.startDiditVerification(
+      req.owner!.id,
+      req.body?.consentAccepted === true,
+    );
+    res.status(201).json({ status: "success", data: session });
+  }),
+);
+
 // POST /api/owner/verification - Soumet une demande de vérification
 router.post(
   "/",
