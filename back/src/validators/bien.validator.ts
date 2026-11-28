@@ -80,7 +80,7 @@ export const createBienSchema = z.object({
 
   pays: z.string().optional(),
   region: z.string().min(1, "La région est requise"),
-  ville: z.string().optional(),
+  ville: z.string().min(1, "La ville ou la commune est requise"),
   quartier: z.string().optional(),
   adresse: z.string().optional(),
   pointRepere: z.string().optional(),

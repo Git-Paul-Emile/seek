@@ -19,6 +19,7 @@ export const FLAG_KEYS = ["meuble", "parking", "ascenseur", "animaux", "fumeurs"
 export type FlagKey = (typeof FLAG_KEYS)[number];
 
 const VALUE_KEYS = [
+  "region",
   "ville",
   "quartier",
   "typeLogement",
@@ -58,6 +59,7 @@ export function toApiParams(sp: URLSearchParams, pageSize = PAGE_SIZE): Recherch
   const flag = (key: FlagKey) => (sp.get(key) === "1" ? ("1" as const) : undefined);
 
   return {
+    region: sp.get("region") || undefined,
     ville: sp.get("ville") || undefined,
     quartier: sp.get("quartier") || undefined,
     typeLogement: sp.get("typeLogement") || undefined,

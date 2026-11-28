@@ -10,8 +10,12 @@ const router = Router();
 /** GET /api/geo/pays - liste des pays (public) */
 router.get("/pays", controllerWrapper(GeoController.getPays));
 
+/** GET /api/geo/pays/:paysId/regions - regions of a country (public) */
+router.get("/pays/:paysId/regions", controllerWrapper(GeoController.getRegions));
+
 /** GET /api/geo/pays/:paysId/villes - villes d'un pays (public) */
 router.get("/pays/:paysId/villes", controllerWrapper(GeoController.getVilles));
+router.get("/regions/:regionId/villes", controllerWrapper(GeoController.getVillesByRegion));
 
 /** GET /api/geo/quartiers/proche?lat=&lng= - quartier connu le plus proche d'une position (public) */
 router.get("/quartiers/proche", controllerWrapper(GeoController.getQuartierProche));
@@ -23,6 +27,10 @@ router.get("/villes/:villeId/quartiers", controllerWrapper(GeoController.getQuar
 
 /** GET /api/geo/admin/pays - tous les pays avec compteurs (admin) */
 router.get("/admin/pays", authenticate, controllerWrapper(GeoController.getAllPaysAdmin));
+router.get("/admin/regions", authenticate, controllerWrapper(GeoController.getAllRegionsAdmin));
+router.post("/regions", authenticate, controllerWrapper(GeoController.createRegion));
+router.put("/regions/:id", authenticate, controllerWrapper(GeoController.updateRegion));
+router.delete("/regions/:id", authenticate, controllerWrapper(GeoController.deleteRegion));
 
 /** POST /api/geo/pays */
 router.post("/pays", authenticate, controllerWrapper(GeoController.createPays));

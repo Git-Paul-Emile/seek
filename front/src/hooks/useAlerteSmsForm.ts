@@ -70,7 +70,7 @@ export function useAlerteSmsForm() {
     setQuartier,
     quartierOptions: (lieux?.quartiers ?? []).map((q) => ({
       value: `${q.nom}${LIEU_SEPARATOR}${q.ville}`,
-      label: `${q.nom}, ${q.ville}`,
+      label: `${q.nom}, ${q.ville}${q.region ? ` · ${q.region}` : ""}`,
     })),
     telephoneVerrouille: isAuthenticated,
     submit,

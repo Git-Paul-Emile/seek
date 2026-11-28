@@ -130,6 +130,7 @@ export function useAdminNavigation() {
           icon: MapPin,
           enfants: [
             { to: "/admin/geo/pays", label: "Pays" },
+            { to: "/admin/geo/regions", label: "Régions" },
             { to: "/admin/geo/villes", label: "Villes" },
             { to: "/admin/geo/quartiers", label: "Quartiers" },
           ],

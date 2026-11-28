@@ -16,6 +16,7 @@
     "generate": "npx prisma generate",
     "migrate": "npx prisma migrate dev",
     "seed": "tsx prisma/seed.ts",
+    "seed:geographie": "tsx prisma/seed-geographie.ts",
     "seed:temoignage": "tsx prisma/seed-temoignage.ts"
   },
   "keywords": [],

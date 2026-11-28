@@ -86,6 +86,7 @@ const RecherchePage = () => {
           pointLabel: "Zone de la carte",
           ville: null,
           quartier: null,
+          region: null,
         })
       }
     />

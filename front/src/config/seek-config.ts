@@ -27,121 +27,24 @@ export const CURRENCY = {
 
 // ==================== ZONES GÉOGRAPHIQUES DU SÉNÉGAL ====================
 export const GEOGRAPHIC_ZONES = {
+  // The database is the source of truth for region → city → locality selections.
   regions: [
-    {
-      id: 'dakar',
-      name: 'Dakar',
-      departments: [
-        { id: 'dakar', name: 'Dakar' },
-        { id: 'guédiawaye', name: 'Guédiawaye' },
-        { id: 'pikine', name: 'Pikine' },
-        { id: 'rufisque', name: 'Rufisque' },
-        { id: 'keur-massar', name: 'Keur Massar' },
-      ],
-    },
-    {
-      id: 'thies',
-      name: 'Thiès',
-      departments: [
-        { id: 'thies', name: 'Thiès' },
-        { id: 'mbour', name: 'Mbour' },
-        { id: 'tivaouane', name: 'Tivaouane' },
-      ],
-    },
-    {
-      id: 'saint-louis',
-      name: 'Saint-Louis',
-      departments: [
-        { id: 'saint-louis', name: 'Saint-Louis' },
-        { id: 'dagana', name: 'Dagana' },
-        { id: 'podor', name: 'Podor' },
-      ],
-    },
-    {
-      id: 'kaolack',
-      name: 'Kaolack',
-      departments: [
-        { id: 'kaolack', name: 'Kaolack' },
-        { id: 'bambey', name: 'Bambey' },
-        { id: 'guinguineo', name: 'Guinguinéo' },
-      ],
-    },
-    {
-      id: 'fatick',
-      name: 'Fatick',
-      departments: [
-        { id: 'fatick', name: 'Fatick' },
-        { id: 'foundiougne', name: 'Foundiougne' },
-        { id: 'goswirie', name: 'Gossswirie' },
-      ],
-    },
-    {
-      id: 'louga',
-      name: 'Louga',
-      departments: [
-        { id: 'louga', name: 'Louga' },
-        { id: 'kébémer', name: 'Kébémer' },
-        { id: 'linguere', name: 'Linguère' },
-      ],
-    },
-    {
-      id: 'tambacounda',
-      name: 'Tambacounda',
-      departments: [
-        { id: 'tambacounda', name: 'Tambacounda' },
-        { id: 'bakel', name: 'Bakel' },
-        { id: 'goudiry', name: 'Goudiry' },
-        { id: 'koumpentoum', name: 'Koumpentoum' },
-      ],
-    },
-    {
-      id: 'kolda',
-      name: 'Kolda',
-      departments: [
-        { id: 'kolda', name: 'Kolda' },
-        { id: 'medina-yoro-foulah', name: 'Médina Yoro Foulah' },
-        { id: ' Vélingara', name: 'Vélingara' },
-      ],
-    },
-    {
-      id: 'ziguinchor',
-      name: 'Ziguinchor',
-      departments: [
-        { id: 'ziguinchor', name: 'Ziguinchor' },
-        { id: 'bignona', name: 'Bignona' },
-        { id: 'oussouye', name: 'Oussouye' },
-      ],
-    },
-    {
-      id: 'sédhiou',
-      name: 'Sédhiou',
-      departments: [
-        { id: 'sédhiou', name: 'Sédhiou' },
-        { id: 'bounkiling', name: 'Bounkiling' },
-        { id: 'goudomp', name: 'Goudomp' },
-      ],
-    },
-    {
-      id: 'matam',
-      name: 'Matam',
-      departments: [
-        { id: 'matam', name: 'Matam' },
-        { id: 'kanel', name: 'Kanel' },
-        { id: 'ranérou-ferlo', name: 'Ranérou Ferlo' },
-      ],
-    },
-    {
-      id: 'kédougou',
-      name: 'Kédougou',
-      departments: [
-        { id: 'kédougou', name: 'Kédougou' },
-        { id: 'salémata', name: 'Salémata' },
-        { id: 'saraya', name: 'Saraya' },
-      ],
-    },
+    { id: 'dakar', name: 'Dakar' },
+    { id: 'thies', name: 'Thiès' },
+    { id: 'diourbel', name: 'Diourbel' },
+    { id: 'saint-louis', name: 'Saint-Louis' },
+    { id: 'louga', name: 'Louga' },
+    { id: 'matam', name: 'Matam' },
+    { id: 'fatick', name: 'Fatick' },
+    { id: 'kaolack', name: 'Kaolack' },
+    { id: 'kaffrine', name: 'Kaffrine' },
+    { id: 'tambacounda', name: 'Tambacounda' },
+    { id: 'kedougou', name: 'Kédougou' },
+    { id: 'kolda', name: 'Kolda' },
+    { id: 'sedhiou', name: 'Sédhiou' },
+    { id: 'ziguinchor', name: 'Ziguinchor' },
   ],
 };
-
 // ==================== MODÈLES D'EMAILS/SMS ====================
 export const EMAIL_TEMPLATES = {
   paymentReminder: {

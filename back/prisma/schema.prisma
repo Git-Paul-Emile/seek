@@ -24,29 +24,46 @@ model Pays {
   code      String   @unique
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  regions   Region[]
   villes    Ville[]
+}
+
+model Region {
+  id        String   @id @default(uuid())
+  nom       String
+  paysId    String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  pays      Pays     @relation(fields: [paysId], references: [id], onDelete: Cascade)
+  villes    Ville[]
+
+  @@unique([nom, paysId])
+  @@index([paysId])
 }
 
 model Ville {
   id        String     @id @default(uuid())
   nom       String
   paysId    String
+  regionId  String?
   latitude  Float?
   longitude Float?
   createdAt DateTime   @default(now())
   updatedAt DateTime   @updatedAt
   quartiers Quartier[]
   pays      Pays       @relation(fields: [paysId], references: [id])
+  region    Region?    @relation(fields: [regionId], references: [id], onDelete: SetNull)
 
   @@unique([nom, paysId])
+  @@index([regionId])
 }
 
 model Quartier {
   id        String   @id @default(uuid())
   nom       String
   villeId   String
-  latitude  Float
-  longitude Float
+  latitude  Float?
+  longitude Float?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   biens     Bien[]

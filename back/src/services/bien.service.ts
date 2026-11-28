@@ -151,6 +151,7 @@ interface BienAPublier {
   typeTransactionId: string | null;
   statutBienId: string | null;
   region: string | null;
+  ville: string | null;
   prix: number | null;
   champsValeurs?: { champId: string; valeur: string }[];
 }
@@ -166,6 +167,7 @@ const champsManquantsPublication = async (
   if (!bien.typeTransactionId) missing.push("type de transaction");
   if (!bien.statutBienId) missing.push("statut du bien");
   if (!bien.region?.trim()) missing.push("région");
+  if (!bien.ville?.trim()) missing.push("ville / commune");
   if (bien.prix === null || bien.prix === undefined) missing.push("prix");
   if (nbPhotos < 3) missing.push("au moins 3 photos");
 
@@ -553,6 +555,7 @@ export const getDistinctLieux = async () => {
 // ─── Public - recherche avec filtres ──────────────────────────────────────────
 
 export const searchAnnoncePubliques = async (params: {
+  region?: string;
   ville?: string;
   quartier?: string;
   typeLogementSlug?: string;

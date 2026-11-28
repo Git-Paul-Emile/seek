@@ -195,7 +195,7 @@ export const getDistinctLieux = async (_req: Request, res: Response): Promise<vo
 
 export const searchAnnoncesPubliques = async (req: Request, res: Response): Promise<void> => {
   const {
-    ville, quartier, typeLogement, typeTransaction,
+    region, ville, quartier, typeLogement, typeTransaction,
     prixMin, prixMax,
     chambres, surfaceMin, surfaceMax,
     meuble, parking, ascenseur, fumeurs, animaux, equipementIds,
@@ -207,6 +207,7 @@ export const searchAnnoncesPubliques = async (req: Request, res: Response): Prom
   } = req.query as Record<string, string>;
 
   const result = await BienService.searchAnnoncePubliques({
+    region:              region   || undefined,
     ville:               ville    || undefined,
     quartier:            quartier || undefined,
     typeLogementSlug:    typeLogement || undefined,

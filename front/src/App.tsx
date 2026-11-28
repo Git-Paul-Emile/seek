@@ -55,6 +55,7 @@ const AdminAnnonceDetail = React.lazy(() => import("./pages/admin/AnnonceDetail"
 const AdminVerificationsPage = React.lazy(() => import("./pages/admin/Verifications"));
 const ProprietairesStats = React.lazy(() => import("./pages/admin/ProprietairesStats"));
 const PaysPage = React.lazy(() => import("./pages/admin/geo/PaysPage"));
+const RegionsPage = React.lazy(() => import("./pages/admin/geo/RegionsPage"));
 const VillesPage = React.lazy(() => import("./pages/admin/geo/VillesPage"));
 const QuartiersPage = React.lazy(() => import("./pages/admin/geo/QuartiersPage"));
 const SuspensionsPage = React.lazy(() => import("./pages/admin/Suspensions"));
@@ -252,6 +253,7 @@ const App = () => (
                     <Route path="utilisateurs/:type" element={<UtilisateursPage />} />
                     <Route path="suspensions"           element={<SuspensionsPage />} />
                     <Route path="geo/pays"                element={<PaysPage />} />
+                    <Route path="geo/regions"             element={<RegionsPage />} />
                     <Route path="geo/villes"              element={<VillesPage />} />
                     <Route path="geo/quartiers"           element={<QuartiersPage />} />
                     <Route path="transactions"            element={<AdminTransactions />} />

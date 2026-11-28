@@ -14,7 +14,7 @@ import { EnTeteAdmin, LigneMessage, Tableau, Td, TeteTableau, Th, Tr } from "@/c
 // et formulaire en fenêtre.
 
 const CODE_ISO_MAX = 3;
-const NB_COLONNES = 4;
+const NB_COLONNES = 5;
 
 function FormulairePays({ initial, onClose }: { initial?: Pays; onClose: () => void }) {
   const create = useCreatePays();
@@ -105,7 +105,8 @@ export default function PaysPage() {
         <TeteTableau>
           <Th>Nom</Th>
           <Th>Code</Th>
-          <Th alignement="droite">Villes</Th>
+          <Th alignement="droite">Régions</Th>
+          <Th alignement="droite">Villes / communes</Th>
           <Th alignement="droite">
             <span className="sr-only">Actions</span>
           </Th>
@@ -120,11 +121,13 @@ export default function PaysPage() {
             <LigneMessage colonnes={NB_COLONNES}>Aucun pays pour l'instant. Ajoutez le premier.</LigneMessage>
           ) : (
             pays.map((p) => {
+              const nbRegions = p._count?.regions ?? 0;
               const nbVilles = p._count?.villes ?? 0;
               return (
                 <Tr key={p.id}>
                   <Td className="font-semibold">{p.nom}</Td>
                   <Td className="font-mono text-ref">{p.code}</Td>
+                  <Td montant>{nbRegions}</Td>
                   <Td montant>
                     {nbVilles} ville{nbVilles > 1 ? "s" : ""}
                   </Td>

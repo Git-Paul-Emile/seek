@@ -12,12 +12,30 @@ export const BUDGETS: Record<TransactionChoice, number[]> = {
   vente: [25_000_000, 50_000_000, 100_000_000, 200_000_000, 500_000_000],
 };
 
-/** Valeur du champ « Où » : "ville" ou "ville|quartier". */
+/** Valeurs de recherche géographique partagées par l'accueil et l'en-tête de résultats. */
 export const LIEU_SEPARATOR = "|";
+export type LieuSelection = { region?: string; ville?: string; quartier?: string };
+
+export const valeurRegion = (region: string) => `region${LIEU_SEPARATOR}${region}`;
+export const valeurVille = (ville: string) => `ville${LIEU_SEPARATOR}${ville}`;
+export const valeurQuartier = (ville: string, quartier: string) => `quartier${LIEU_SEPARATOR}${ville}${LIEU_SEPARATOR}${quartier}`;
+
+export function lireValeurLieu(value: string): LieuSelection {
+  if (!value) return {};
+  const parts = value.split(LIEU_SEPARATOR);
+  if (parts[0] === "region") return { region: parts[1] };
+  if (parts[0] === "ville") return { ville: parts[1] };
+  if (parts[0] === "quartier") return { ville: parts[1], quartier: parts[2] };
+  // Older saved URLs used "ville" or "ville|quartier".
+  return { ville: parts[0], ...(parts[1] ? { quartier: parts[1] } : {}) };
+}
+
+export const valeurDepuisFiltresLieu = ({ region, ville, quartier }: LieuSelection) =>
+  quartier && ville ? valeurQuartier(ville, quartier) : ville ? valeurVille(ville) : region ? valeurRegion(region) : "";
 
 export interface LieuGroup {
-  ville: string;
-  quartiers: string[];
+  region: string;
+  villes: { nom: string; quartiers: string[] }[];
 }
 
 /** Recherche de l'accueil : Louer ou Acheter, puis quoi, où, combien. */
@@ -32,11 +50,17 @@ export function useHomeSearch() {
   const [budgetMax, setBudgetMax] = useState("");
 
   const lieuGroups = useMemo<LieuGroup[]>(
-    () =>
-      (lieux?.villes ?? []).map((ville) => ({
-        ville,
-        quartiers: (lieux?.quartiers ?? []).filter((q) => q.ville === ville).map((q) => q.nom),
-      })),
+    () => (lieux?.regions ?? []).map((region) => ({
+      region,
+      villes: (lieux?.villesParRegion ?? [])
+        .filter((ville) => ville.region === region)
+        .map((ville) => ({
+          nom: ville.nom,
+          quartiers: (lieux?.quartiers ?? [])
+            .filter((quartier) => quartier.region === region && quartier.ville === ville.nom)
+            .map((quartier) => quartier.nom),
+        })),
+    })),
     [lieux],
   );
 
@@ -54,9 +78,10 @@ export function useHomeSearch() {
     const params = new URLSearchParams({ typeTransaction: transaction });
     if (typeLogement) params.set("typeLogement", typeLogement);
     if (lieu) {
-      const [ville, quartier] = lieu.split(LIEU_SEPARATOR);
-      params.set("ville", ville);
-      if (quartier) params.set("quartier", quartier);
+      const selection = lireValeurLieu(lieu);
+      if (selection.region) params.set("region", selection.region);
+      if (selection.ville) params.set("ville", selection.ville);
+      if (selection.quartier) params.set("quartier", selection.quartier);
     }
     if (budgetMax) params.set("prixMax", budgetMax);
     navigate(`/annonces?${params.toString()}`);
@@ -71,13 +96,16 @@ export function useHomeSearch() {
     lieu,
     setLieu,
     lieuGroups,
-    lieuValue: (ville: string, quartier?: string) => (quartier ? `${ville}${LIEU_SEPARATOR}${quartier}` : ville),
+    regionValue: valeurRegion,
+    lieuValue: (ville: string, quartier?: string) => (quartier ? valeurQuartier(ville, quartier) : valeurVille(ville)),
     budgetMax,
     setBudgetMax,
     budgetOptions,
     budgetLabel: transaction === "location" ? "Budget par mois" : "Budget",
     // Villes classées par nombre de quartiers ayant des annonces publiées : les plus couvertes d'abord.
-    villesCouvertes: [...lieuGroups].sort((a, b) => b.quartiers.length - a.quartiers.length).map((g) => g.ville),
+    villesCouvertes: [...lieuGroups.flatMap((group) => group.villes.map((ville) => ({ ville: ville.nom, couverture: ville.quartiers.length })))]
+      .sort((a, b) => b.couverture - a.couverture)
+      .map((group) => group.ville),
     submit,
   };
 }

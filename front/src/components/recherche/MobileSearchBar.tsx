@@ -15,6 +15,7 @@ export function MobileSearchBar({ filters, onOpenFilters }: { filters: Filters; 
 
   const quartier = filters.get("quartier");
   const ville = filters.get("ville");
+  const region = filters.get("region");
   const pointLabel = filters.get("pointLabel");
   const titre = pointLabel
     ? pointLabel.split(",")[0]
@@ -22,7 +23,9 @@ export function MobileSearchBar({ filters, onOpenFilters }: { filters: Filters; 
       ? `${quartier} et alentours`
       : ville
         ? `${ville} et alentours`
-        : "Tout le Sénégal";
+        : region
+          ? `Région de ${region}`
+          : "Tout le Sénégal";
 
   const type = types.find((t) => t.slug === filters.get("typeLogement"))?.nom;
   const transaction = { location: "Location", vente: "Vente" }[filters.get("typeTransaction")];

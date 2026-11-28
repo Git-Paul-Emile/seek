@@ -1,6 +1,7 @@
 import type { Request, Response } from "express";
 import { StatusCodes } from "http-status-codes";
 import * as GeoRepository from "../repositories/geo.repository.js";
+import { lieuxCache } from "../services/cache.service.js";
 import { jsonResponse } from "../utils/responseApi.js";
 import { AppError } from "../utils/AppError.js";
 import { positionSchema } from "../validators/geo.validator.js";
@@ -51,6 +52,64 @@ export const deletePays = async (req: Request, res: Response): Promise<void> => 
   );
 };
 
+// ─── Regions ────────────────────────────────────────────────────────────────
+
+export const getRegions = async (req: Request, res: Response): Promise<void> => {
+  const regions = await GeoRepository.findRegionsByPays(req.params.paysId as string);
+  res.status(StatusCodes.OK).json(
+    jsonResponse({ status: "success", message: "Régions récupérées", data: regions })
+  );
+};
+
+export const getAllRegionsAdmin = async (req: Request, res: Response): Promise<void> => {
+  const paysId = req.query.paysId as string | undefined;
+  const regions = await GeoRepository.findAllRegionsAdmin(paysId);
+  res.status(StatusCodes.OK).json(
+    jsonResponse({ status: "success", message: "Régions récupérées", data: regions })
+  );
+};
+
+export const createRegion = async (req: Request, res: Response): Promise<void> => {
+  const { nom, paysId } = req.body as { nom: string; paysId: string };
+  if (!nom?.trim() || !paysId) throw new AppError("nom et paysId sont requis", StatusCodes.BAD_REQUEST);
+  const region = await GeoRepository.createRegion({ nom: nom.trim(), paysId });
+  lieuxCache.clear();
+  res.status(StatusCodes.CREATED).json(
+    jsonResponse({ status: "success", message: "Région créée", data: region })
+  );
+};
+
+export const updateRegion = async (req: Request, res: Response): Promise<void> => {
+  const { nom, paysId } = req.body as { nom?: string; paysId?: string };
+  const data: { nom?: string; paysId?: string } = {};
+  if (nom?.trim()) data.nom = nom.trim();
+  const regionId = req.params.id as string;
+  if (paysId) {
+    const regionExistante = await GeoRepository.findRegionById(regionId);
+    if (!regionExistante) throw new AppError("Région introuvable.", StatusCodes.NOT_FOUND);
+    if (regionExistante.paysId !== paysId) {
+      const villesAssociees = await GeoRepository.findAllVillesAdmin(undefined, regionId);
+      if (villesAssociees.length > 0) {
+        throw new AppError("Déplacez d'abord les villes de cette région avant de changer son pays.", StatusCodes.BAD_REQUEST);
+      }
+    }
+    data.paysId = paysId;
+  }
+  const region = await GeoRepository.updateRegion(regionId, data);
+  lieuxCache.clear();
+  res.status(StatusCodes.OK).json(
+    jsonResponse({ status: "success", message: "Région mise à jour", data: region })
+  );
+};
+
+export const deleteRegion = async (req: Request, res: Response): Promise<void> => {
+  await GeoRepository.deleteRegion(req.params.id as string);
+  lieuxCache.clear();
+  res.status(StatusCodes.OK).json(
+    jsonResponse({ status: "success", message: "Région supprimée", data: null })
+  );
+};
+
 // ─── Villes (public) ─────────────────────────────────────────────────────────
 
 export const getVilles = async (req: Request, res: Response): Promise<void> => {
@@ -60,20 +119,31 @@ export const getVilles = async (req: Request, res: Response): Promise<void> => {
   );
 };
 
+export const getVillesByRegion = async (req: Request, res: Response): Promise<void> => {
+  const villes = await GeoRepository.findVillesByRegion(req.params.regionId as string);
+  res.status(StatusCodes.OK).json(
+    jsonResponse({ status: "success", message: "Villes récupérées", data: villes })
+  );
+};
+
 // ─── Villes (admin) ───────────────────────────────────────────────────────────
 
 export const getAllVillesAdmin = async (req: Request, res: Response): Promise<void> => {
   const paysId = req.query.paysId as string | undefined;
-  const villes = await GeoRepository.findAllVillesAdmin(paysId);
+  const regionId = req.query.regionId as string | undefined;
+  const villes = await GeoRepository.findAllVillesAdmin(paysId, regionId);
   res.status(StatusCodes.OK).json(
     jsonResponse({ status: "success", message: "Villes récupérées", data: villes })
   );
 };
 
 export const createVille = async (req: Request, res: Response): Promise<void> => {
-  const { nom, paysId } = req.body as { nom: string; paysId: string };
-  if (!nom?.trim() || !paysId) throw new AppError("nom et paysId sont requis", StatusCodes.BAD_REQUEST);
-  const ville = await GeoRepository.createVille({ nom: nom.trim(), paysId });
+  const { nom, paysId, regionId } = req.body as { nom: string; paysId: string; regionId: string };
+  if (!nom?.trim() || !paysId || !regionId) throw new AppError("nom, paysId et regionId sont requis", StatusCodes.BAD_REQUEST);
+  const region = await GeoRepository.findRegionById(regionId);
+  if (!region || region.paysId !== paysId) throw new AppError("La région choisie ne correspond pas au pays.", StatusCodes.BAD_REQUEST);
+  const ville = await GeoRepository.createVille({ nom: nom.trim(), paysId, regionId });
+  lieuxCache.clear();
   res.status(StatusCodes.CREATED).json(
     jsonResponse({ status: "success", message: "Ville créée", data: ville })
   );
@@ -81,11 +151,22 @@ export const createVille = async (req: Request, res: Response): Promise<void> =>
 
 export const updateVille = async (req: Request, res: Response): Promise<void> => {
   const { id } = req.params;
-  const { nom, paysId } = req.body as { nom?: string; paysId?: string };
-  const data: Record<string, string> = {};
+  const { nom, paysId, regionId } = req.body as { nom?: string; paysId?: string; regionId?: string };
+  const data: { nom?: string; paysId?: string; regionId?: string } = {};
   if (nom?.trim()) data.nom = nom.trim();
-  if (paysId) data.paysId = paysId;
+  if (paysId || regionId) {
+    const villeActuelle = await GeoRepository.findVilleById(id as string);
+    const paysCible = paysId ?? villeActuelle?.paysId;
+    const regionIdCible = regionId ?? villeActuelle?.regionId;
+    const region = regionIdCible ? await GeoRepository.findRegionById(regionIdCible) : null;
+    if (!region || !paysCible || !regionIdCible || region.paysId !== paysCible) {
+      throw new AppError("La région choisie ne correspond pas au pays.", StatusCodes.BAD_REQUEST);
+    }
+    data.paysId = paysCible;
+    data.regionId = regionIdCible;
+  }
   const ville = await GeoRepository.updateVille(req.params.id as string, data);
+  lieuxCache.clear();
   res.status(StatusCodes.OK).json(
     jsonResponse({ status: "success", message: "Ville mise à jour", data: ville })
   );
@@ -93,6 +174,7 @@ export const updateVille = async (req: Request, res: Response): Promise<void> =>
 
 export const deleteVille = async (req: Request, res: Response): Promise<void> => {
   await GeoRepository.deleteVille(req.params.id as string);
+  lieuxCache.clear();
   res.status(StatusCodes.OK).json(
     jsonResponse({ status: "success", message: "Ville supprimée", data: null })
   );
@@ -135,17 +217,24 @@ export const createQuartier = async (req: Request, res: Response): Promise<void>
   const { nom, villeId, latitude, longitude } = req.body as {
     nom: string;
     villeId: string;
-    latitude: number;
-    longitude: number;
+    latitude: number | null;
+    longitude: number | null;
   };
   if (!nom?.trim() || !villeId) throw new AppError("nom et villeId sont requis", StatusCodes.BAD_REQUEST);
-  if (latitude == null || longitude == null) throw new AppError("latitude et longitude sont requis", StatusCodes.BAD_REQUEST);
+  if ((latitude == null) !== (longitude == null)) throw new AppError("Indiquez les deux coordonnées GPS ou laissez-les vides.", StatusCodes.BAD_REQUEST);
+  if (latitude != null && (!Number.isFinite(Number(latitude)) || Number(latitude) < -90 || Number(latitude) > 90)) {
+    throw new AppError("latitude invalide", StatusCodes.BAD_REQUEST);
+  }
+  if (longitude != null && (!Number.isFinite(Number(longitude)) || Number(longitude) < -180 || Number(longitude) > 180)) {
+    throw new AppError("longitude invalide", StatusCodes.BAD_REQUEST);
+  }
   const quartier = await GeoRepository.createQuartier({
     nom: nom.trim(),
     villeId,
-    latitude: Number(latitude),
-    longitude: Number(longitude),
+    latitude: latitude == null ? null : Number(latitude),
+    longitude: longitude == null ? null : Number(longitude),
   });
+  lieuxCache.clear();
   res.status(StatusCodes.CREATED).json(
     jsonResponse({ status: "success", message: "Quartier créé", data: quartier })
   );
@@ -156,15 +245,31 @@ export const updateQuartier = async (req: Request, res: Response): Promise<void>
   const { nom, villeId, latitude, longitude } = req.body as {
     nom?: string;
     villeId?: string;
-    latitude?: number;
-    longitude?: number;
+    latitude?: number | null;
+    longitude?: number | null;
   };
-  const data: { nom?: string; villeId?: string; latitude?: number; longitude?: number } = {};
+  const data: { nom?: string; villeId?: string; latitude?: number | null; longitude?: number | null } = {};
   if (nom?.trim()) data.nom = nom.trim();
   if (villeId) data.villeId = villeId;
-  if (latitude != null) data.latitude = Number(latitude);
-  if (longitude != null) data.longitude = Number(longitude);
+  if ((latitude === undefined) !== (longitude === undefined)) {
+    throw new AppError("Indiquez les deux coordonnées GPS ou laissez-les vides.", StatusCodes.BAD_REQUEST);
+  }
+  if (latitude !== undefined) data.latitude = latitude == null ? null : Number(latitude);
+  if (longitude !== undefined) data.longitude = longitude == null ? null : Number(longitude);
+  const nouvelleLatitude = data.latitude;
+  const nouvelleLongitude = data.longitude;
+  if ((nouvelleLatitude === null && nouvelleLongitude !== undefined && nouvelleLongitude !== null) ||
+      (nouvelleLongitude === null && nouvelleLatitude !== undefined && nouvelleLatitude !== null)) {
+    throw new AppError("Indiquez les deux coordonnées GPS ou laissez-les vides.", StatusCodes.BAD_REQUEST);
+  }
+  if (nouvelleLatitude != null && (!Number.isFinite(nouvelleLatitude) || nouvelleLatitude < -90 || nouvelleLatitude > 90)) {
+    throw new AppError("latitude invalide", StatusCodes.BAD_REQUEST);
+  }
+  if (nouvelleLongitude != null && (!Number.isFinite(nouvelleLongitude) || nouvelleLongitude < -180 || nouvelleLongitude > 180)) {
+    throw new AppError("longitude invalide", StatusCodes.BAD_REQUEST);
+  }
   const quartier = await GeoRepository.updateQuartier(req.params.id as string, data);
+  lieuxCache.clear();
   res.status(StatusCodes.OK).json(
     jsonResponse({ status: "success", message: "Quartier mis à jour", data: quartier })
   );
@@ -172,6 +277,7 @@ export const updateQuartier = async (req: Request, res: Response): Promise<void>
 
 export const deleteQuartier = async (req: Request, res: Response): Promise<void> => {
   await GeoRepository.deleteQuartier(req.params.id as string);
+  lieuxCache.clear();
   res.status(StatusCodes.OK).json(
     jsonResponse({ status: "success", message: "Quartier supprimé", data: null })
   );

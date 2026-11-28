@@ -92,7 +92,9 @@ export const rechercheCache = new MemoryCache<{
 
 // Cache pour les lieux distincts (TTL: 10 minutes)
 export const lieuxCache = new MemoryCache<{
-  quartiers: { nom: string; ville: string }[];
+  regions: string[];
+  villesParRegion: { nom: string; region: string | null }[];
+  quartiers: { nom: string; ville: string; region: string | null }[];
   villes: string[];
 }>(10 * 60 * 1000);
 

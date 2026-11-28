@@ -73,14 +73,14 @@ export function EtapeLocalisation({ form }: { form: AnnonceForm }) {
           {geolocalisation.erreur ??
             (v.positionGps
               ? "Lieu rempli depuis votre position. Vérifiez-le, il reste modifiable."
-              : "Vous êtes dans le bien ? Remplissez le pays, la région et le quartier en un geste.")}
+              : "Vous êtes dans le bien ? Remplissez le pays, la région, la ville et le quartier en un geste.")}
         </p>
       </div>
       <FormField label="Pays" error={erreurs.pays}>
         <NativeSelect
           value={v.pays?.id ?? ""}
           onChange={(e) =>
-            maj({ pays: listes.pays.find((p) => p.id === e.target.value) ?? null, ville: null, quartier: null, positionGps: null })
+            maj({ pays: listes.pays.find((p) => p.id === e.target.value) ?? null, region: null, ville: null, quartier: null, positionGps: null })
           }
         >
           <option value="">Choisir un pays</option>
@@ -91,24 +91,41 @@ export function EtapeLocalisation({ form }: { form: AnnonceForm }) {
       </FormField>
       <FormField
         label="Région"
-        error={erreurs.region ?? (listes.villesErreur ? "Les régions n'ont pas pu être chargées." : undefined)}
+        error={erreurs.region ?? (listes.regionsErreur ? "Les régions n'ont pas pu être chargées." : undefined)}
       >
         <NativeSelect
+          value={v.region?.id ?? ""}
+          disabled={!v.pays || listes.regionsChargement}
+          onChange={(e) =>
+            maj({ region: listes.regions.find((x) => x.id === e.target.value) ?? null, ville: null, quartier: null, latitude: null, longitude: null, positionGps: null })
+          }
+        >
+          <option value="">{v.pays ? "Choisir une région" : "Choisissez d'abord le pays"}</option>
+          {listes.regions.map((x) => (
+            <option key={x.id} value={x.id}>{x.nom}</option>
+          ))}
+        </NativeSelect>
+      </FormField>
+
+      <FormField label="Ville / commune" error={erreurs.ville ?? (listes.villesErreur ? "Les villes n'ont pas pu être chargées." : undefined)}>
+        <NativeSelect
           value={v.ville?.id ?? ""}
-          disabled={!v.pays || listes.villesChargement}
+          disabled={!v.region || listes.villesChargement}
           onChange={(e) =>
             maj({ ville: listes.villes.find((x) => x.id === e.target.value) ?? null, quartier: null, latitude: null, longitude: null, positionGps: null })
           }
         >
-          <option value="">{v.pays ? "Choisir une région" : "Choisissez d'abord le pays"}</option>
+          <option value="">{v.region ? "Choisir une ville / commune" : "Choisissez d'abord la région"}</option>
           {listes.villes.map((x) => (
             <option key={x.id} value={x.id}>{x.nom}</option>
           ))}
         </NativeSelect>
       </FormField>
       {listes.villesErreur && <BoutonRecharger onClick={listes.rechargerVilles} />}
+
       <FormField
-        label="Quartier"
+        label="Quartier / localité"
+        hint="(facultatif)"
         error={erreurs.quartier ?? (listes.quartiersErreur ? "Les quartiers n'ont pas pu être chargés." : undefined)}
       >
         <NativeSelect
@@ -120,7 +137,7 @@ export function EtapeLocalisation({ form }: { form: AnnonceForm }) {
           }}
         >
           <option value="">
-            {!v.ville ? "Choisissez d'abord la région" : listes.quartiers.length ? "Choisir un quartier" : "Aucun quartier disponible"}
+            {!v.ville ? "Choisissez d'abord la ville / commune" : listes.quartiers.length ? "Choisir un quartier / une localité" : "Aucun quartier répertorié"}
           </option>
           {listes.quartiers.map((q) => (
             <option key={q.id} value={q.id}>{q.nom}</option>

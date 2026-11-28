@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { useAllPaysAdmin, useAllVillesAdmin, useCreateVille, useUpdateVille, useDeleteVille } from "@/hooks/useGeo";
+import { useAllPaysAdmin, useAllRegionsAdmin, useAllVillesAdmin, useCreateVille, useUpdateVille, useDeleteVille } from "@/hooks/useGeo";
 import type { Pays, Ville } from "@/api/geo";
 import { Button } from "@/components/ui/button";
 import ConfirmModal from "@/components/ui/ConfirmModal";
@@ -15,25 +15,28 @@ import { messageErreurApi } from "@/lib/erreurApi";
 // Villes de la plateforme (Configuration · Géographie) : même modèle que la page Pays,
 // avec un filtre par pays au-dessus du tableau.
 
-const NB_COLONNES = 4;
+const NB_COLONNES = 5;
 
 function FormulaireVille({ initial, paysList, onClose }: { initial?: Ville; paysList: Pays[]; onClose: () => void }) {
   const create = useCreateVille();
   const update = useUpdateVille();
   const [nom, setNom] = useState(initial?.nom ?? "");
   const [paysId, setPaysId] = useState(initial?.paysId ?? "");
-  const [erreurs, setErreurs] = useState<{ nom?: string; paysId?: string }>({});
+  const [regionId, setRegionId] = useState(initial?.regionId ?? "");
+  const { data: regions = [] } = useAllRegionsAdmin(paysId || undefined);
+  const [erreurs, setErreurs] = useState<{ nom?: string; paysId?: string; regionId?: string }>({});
   const enCours = create.isPending || update.isPending;
 
   const enregistrer = async (event: FormEvent) => {
     event.preventDefault();
     const nouvelles = {
       paysId: paysId ? undefined : "Choisissez le pays de la ville.",
+      regionId: regionId ? undefined : "Choisissez la région de la ville.",
       nom: nom.trim() ? undefined : "Indiquez le nom de la ville, par exemple Dakar.",
     };
     setErreurs(nouvelles);
-    if (nouvelles.nom || nouvelles.paysId) return;
-    const data = { nom: nom.trim(), paysId };
+    if (nouvelles.nom || nouvelles.paysId || nouvelles.regionId) return;
+    const data = { nom: nom.trim(), paysId, regionId };
     try {
       if (initial) await update.mutateAsync({ id: initial.id, data });
       else await create.mutateAsync(data);
@@ -45,10 +48,10 @@ function FormulaireVille({ initial, paysList, onClose }: { initial?: Ville; pays
   };
 
   return (
-    <SheetDialog open onOpenChange={(open) => !open && onClose()} title={initial ? "Modifier la ville" : "Ajouter une ville"}>
+    <SheetDialog open onOpenChange={(open) => !open && onClose()} title={initial ? "Modifier la ville / commune" : "Ajouter une ville / commune"}>
       <form onSubmit={enregistrer} noValidate className="space-y-5">
         <FormField label="Pays" error={erreurs.paysId}>
-          <NativeSelect value={paysId} onChange={(event) => setPaysId(event.target.value)}>
+            <NativeSelect value={paysId} onChange={(event) => { setPaysId(event.target.value); setRegionId(""); }}>
             <option value="">Choisir un pays</option>
             {paysList.map((pays) => (
               <option key={pays.id} value={pays.id}>
@@ -57,7 +60,13 @@ function FormulaireVille({ initial, paysList, onClose }: { initial?: Ville; pays
             ))}
           </NativeSelect>
         </FormField>
-        <FormField label="Nom de la ville" error={erreurs.nom}>
+        <FormField label="Région" error={erreurs.regionId}>
+          <NativeSelect value={regionId} onChange={(event) => setRegionId(event.target.value)} disabled={!paysId}>
+            <option value="">{paysId ? "Choisir une région" : "Choisissez d'abord le pays"}</option>
+            {regions.map((region) => <option key={region.id} value={region.id}>{region.nom}</option>)}
+          </NativeSelect>
+        </FormField>
+        <FormField label="Nom de la ville / commune" error={erreurs.nom}>
           <Input value={nom} onChange={(event) => setNom(event.target.value)} placeholder="Dakar" />
         </FormField>
         <div className="grid gap-3 sm:grid-cols-2">
@@ -77,7 +86,9 @@ function FormulaireVille({ initial, paysList, onClose }: { initial?: Ville; pays
 export default function VillesPage() {
   const { data: paysList = [] } = useAllPaysAdmin();
   const [filtrePays, setFiltrePays] = useState("");
-  const { data: villes = [], isLoading } = useAllVillesAdmin(filtrePays || undefined);
+  const [filtreRegion, setFiltreRegion] = useState("");
+  const { data: regionsFiltre = [] } = useAllRegionsAdmin(filtrePays || undefined);
+  const { data: villes = [], isLoading } = useAllVillesAdmin(filtrePays || undefined, filtreRegion || undefined);
   const deleteVille = useDeleteVille();
   const [formulaire, setFormulaire] = useState<{ initial?: Ville } | null>(null);
   const [aSupprimer, setASupprimer] = useState<Ville | null>(null);
@@ -107,7 +118,7 @@ export default function VillesPage() {
         }
       />
 
-      <NativeSelect aria-label="Filtrer par pays" value={filtrePays} onChange={(event) => setFiltrePays(event.target.value)} className="mb-4 w-full sm:w-64">
+      <NativeSelect aria-label="Filtrer par pays" value={filtrePays} onChange={(event) => { setFiltrePays(event.target.value); setFiltreRegion(""); }} className="mb-4 w-full sm:w-64">
         <option value="">Pays : tous</option>
         {paysList.map((pays) => (
           <option key={pays.id} value={pays.id}>
@@ -116,9 +127,15 @@ export default function VillesPage() {
         ))}
       </NativeSelect>
 
-      <Tableau label="Villes">
+      <NativeSelect aria-label="Filtrer par région" value={filtreRegion} onChange={(event) => setFiltreRegion(event.target.value)} disabled={!filtrePays} className="mb-4 ml-0 w-full sm:ml-3 sm:w-64">
+        <option value="">{filtrePays ? "Régions : toutes" : "Région : choisissez un pays"}</option>
+        {regionsFiltre.map((region) => <option key={region.id} value={region.id}>{region.nom}</option>)}
+      </NativeSelect>
+
+      <Tableau label="Villes et communes">
         <TeteTableau>
-          <Th>Ville</Th>
+          <Th>Ville / commune</Th>
+          <Th>Région</Th>
           <Th>Pays</Th>
           <Th alignement="droite">Quartiers</Th>
           <Th alignement="droite">
@@ -136,6 +153,7 @@ export default function VillesPage() {
               return (
                 <Tr key={ville.id}>
                   <Td className="font-semibold">{ville.nom}</Td>
+                  <Td>{ville.region?.nom ?? "—"}</Td>
                   <Td>
                     {ville.pays && (
                       <>

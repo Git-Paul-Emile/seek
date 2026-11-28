@@ -375,6 +375,7 @@ export const fetchAnnoncesSimilaires = (id: string, limit: number = 4): Promise<
 // ─── Public API: recherche avec filtres ──────────────────────────────────────
 
 export interface RechercheParams {
+  region?: string;
   ville?: string;
   quartier?: string;
   typeLogement?: string;
@@ -420,7 +421,9 @@ export const fetchRecherchePublique = (params: RechercheParams): Promise<Recherc
 // ─── Public API: lieux distincts (quartiers + villes) ────────────────────────
 
 export interface LieuxData {
-  quartiers: { nom: string; ville: string }[];
+  regions: string[];
+  villesParRegion: { nom: string; region: string | null }[];
+  quartiers: { nom: string; ville: string; region: string | null }[];
   villes: string[];
 }
 

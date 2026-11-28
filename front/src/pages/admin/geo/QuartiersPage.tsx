@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { useAllPaysAdmin, useAllVillesAdmin, useAllQuartiersAdmin, useCreateQuartier, useUpdateQuartier, useDeleteQuartier } from "@/hooks/useGeo";
+import { useAllPaysAdmin, useAllRegionsAdmin, useAllVillesAdmin, useAllQuartiersAdmin, useCreateQuartier, useUpdateQuartier, useDeleteQuartier } from "@/hooks/useGeo";
 import type { Pays, Quartier } from "@/api/geo";
 import { Button } from "@/components/ui/button";
 import ConfirmModal from "@/components/ui/ConfirmModal";
@@ -15,7 +15,7 @@ import { messageErreurApi } from "@/lib/erreurApi";
 // Quartiers et coordonnées GPS (Configuration · Géographie) : même modèle que la page Pays,
 // filtres Pays puis Ville au-dessus du tableau.
 
-const NB_COLONNES = 4;
+const NB_COLONNES = 5;
 const DECIMALES_GPS = 6;
 
 interface ErreursQuartier {
@@ -34,26 +34,29 @@ function FormulaireQuartier({ initial, paysList, onClose }: { initial?: Quartier
   const create = useCreateQuartier();
   const update = useUpdateQuartier();
   const [paysId, setPaysId] = useState(initial?.ville?.pays?.id ?? "");
+  const [regionId, setRegionId] = useState(initial?.ville?.region?.id ?? "");
   const [villeId, setVilleId] = useState(initial?.villeId ?? "");
   const [nom, setNom] = useState(initial?.nom ?? "");
-  const [latitude, setLatitude] = useState(initial ? String(initial.latitude) : "");
-  const [longitude, setLongitude] = useState(initial ? String(initial.longitude) : "");
+  const [latitude, setLatitude] = useState(initial?.latitude != null ? String(initial.latitude) : "");
+  const [longitude, setLongitude] = useState(initial?.longitude != null ? String(initial.longitude) : "");
   const [erreurs, setErreurs] = useState<ErreursQuartier>({});
-  const { data: villesList = [] } = useAllVillesAdmin(paysId || undefined);
+  const { data: regionsList = [] } = useAllRegionsAdmin(paysId || undefined);
+  const { data: villesList = [] } = useAllVillesAdmin(paysId || undefined, regionId || undefined);
   const enCours = create.isPending || update.isPending;
 
   const enregistrer = async (event: FormEvent) => {
     event.preventDefault();
     const lat = lireCoordonnee(latitude);
     const lng = lireCoordonnee(longitude);
+    const coordsRenseignees = latitude.trim() !== "" || longitude.trim() !== "";
     const nouvelles: ErreursQuartier = {
       villeId: villeId ? undefined : "Choisissez la ville du quartier.",
       nom: nom.trim() ? undefined : "Indiquez le nom du quartier, par exemple Almadies.",
-      latitude: lat === null ? "Indiquez la latitude en degrés, par exemple 14.716677." : undefined,
-      longitude: lng === null ? "Indiquez la longitude en degrés, par exemple -17.467686." : undefined,
+      latitude: coordsRenseignees && lat === null ? "Indiquez une latitude valide, par exemple 14.716677." : undefined,
+      longitude: coordsRenseignees && lng === null ? "Indiquez une longitude valide, par exemple -17.467686." : undefined,
     };
     setErreurs(nouvelles);
-    if (Object.values(nouvelles).some(Boolean) || lat === null || lng === null) return;
+    if (Object.values(nouvelles).some(Boolean) || (coordsRenseignees && (lat === null || lng === null))) return;
     const data = { nom: nom.trim(), villeId, latitude: lat, longitude: lng };
     try {
       if (initial) await update.mutateAsync({ id: initial.id, data });
@@ -73,6 +76,7 @@ function FormulaireQuartier({ initial, paysList, onClose }: { initial?: Quartier
             value={paysId}
             onChange={(event) => {
               setPaysId(event.target.value);
+              setRegionId("");
               setVilleId("");
             }}
           >
@@ -84,9 +88,15 @@ function FormulaireQuartier({ initial, paysList, onClose }: { initial?: Quartier
             ))}
           </NativeSelect>
         </FormField>
-        <FormField label="Ville" help={paysId ? undefined : "Choisissez d'abord le pays."} error={erreurs.villeId}>
-          <NativeSelect value={villeId} onChange={(event) => setVilleId(event.target.value)} disabled={!paysId}>
-            <option value="">Choisir une ville</option>
+        <FormField label="Région" help={paysId ? undefined : "Choisissez d'abord le pays."}>
+          <NativeSelect value={regionId} onChange={(event) => { setRegionId(event.target.value); setVilleId(""); }} disabled={!paysId}>
+            <option value="">Choisir une région</option>
+            {regionsList.map((region) => <option key={region.id} value={region.id}>{region.nom}</option>)}
+          </NativeSelect>
+        </FormField>
+        <FormField label="Ville / commune" help={regionId ? undefined : "Choisissez d'abord la région."} error={erreurs.villeId}>
+          <NativeSelect value={villeId} onChange={(event) => setVilleId(event.target.value)} disabled={!regionId}>
+            <option value="">Choisir une ville / commune</option>
             {villesList.map((ville) => (
               <option key={ville.id} value={ville.id}>
                 {ville.nom}
@@ -100,6 +110,7 @@ function FormulaireQuartier({ initial, paysList, onClose }: { initial?: Quartier
         <div className="grid gap-5 sm:grid-cols-2">
           <FormField label="Latitude" error={erreurs.latitude}>
             <Input inputMode="decimal" value={latitude} onChange={(event) => setLatitude(event.target.value)} placeholder="14.716677" className="font-mono" />
+            <span className="mt-1 block text-caption text-texte2">Facultative si aucune coordonnée fiable n'est disponible.</span>
           </FormField>
           <FormField label="Longitude" error={erreurs.longitude}>
             <Input inputMode="decimal" value={longitude} onChange={(event) => setLongitude(event.target.value)} placeholder="-17.467686" className="font-mono" />
@@ -122,8 +133,10 @@ function FormulaireQuartier({ initial, paysList, onClose }: { initial?: Quartier
 export default function QuartiersPage() {
   const { data: paysList = [] } = useAllPaysAdmin();
   const [filtrePays, setFiltrePays] = useState("");
+  const [filtreRegion, setFiltreRegion] = useState("");
   const [filtreVille, setFiltreVille] = useState("");
-  const { data: villesFiltre = [] } = useAllVillesAdmin(filtrePays || undefined);
+  const { data: regionsFiltre = [] } = useAllRegionsAdmin(filtrePays || undefined);
+  const { data: villesFiltre = [] } = useAllVillesAdmin(filtrePays || undefined, filtreRegion || undefined);
   const { data: quartiers = [], isLoading } = useAllQuartiersAdmin(filtreVille || undefined);
   const deleteQuartier = useDeleteQuartier();
   const [formulaire, setFormulaire] = useState<{ initial?: Quartier } | null>(null);
@@ -160,6 +173,7 @@ export default function QuartiersPage() {
           value={filtrePays}
           onChange={(event) => {
             setFiltrePays(event.target.value);
+            setFiltreRegion("");
             setFiltreVille("");
           }}
           className="w-full sm:w-56"
@@ -171,8 +185,12 @@ export default function QuartiersPage() {
             </option>
           ))}
         </NativeSelect>
-        <NativeSelect aria-label="Filtrer par ville" value={filtreVille} onChange={(event) => setFiltreVille(event.target.value)} disabled={!filtrePays} className="w-full sm:w-56">
-          <option value="">{filtrePays ? "Ville : toutes" : "Ville : choisissez un pays"}</option>
+        <NativeSelect aria-label="Filtrer par région" value={filtreRegion} onChange={(event) => { setFiltreRegion(event.target.value); setFiltreVille(""); }} disabled={!filtrePays} className="w-full sm:w-56">
+          <option value="">{filtrePays ? "Régions : toutes" : "Région : choisissez un pays"}</option>
+          {regionsFiltre.map((region) => <option key={region.id} value={region.id}>Région : {region.nom}</option>)}
+        </NativeSelect>
+        <NativeSelect aria-label="Filtrer par ville" value={filtreVille} onChange={(event) => setFiltreVille(event.target.value)} disabled={!filtreRegion} className="w-full sm:w-56">
+          <option value="">{filtreRegion ? "Villes : toutes" : "Ville : choisissez une région"}</option>
           {villesFiltre.map((ville) => (
             <option key={ville.id} value={ville.id}>
               Ville : {ville.nom}
@@ -183,8 +201,9 @@ export default function QuartiersPage() {
 
       <Tableau label="Quartiers">
         <TeteTableau>
-          <Th>Quartier</Th>
-          <Th>Ville</Th>
+          <Th>Quartier / localité</Th>
+          <Th>Ville / commune</Th>
+          <Th>Région</Th>
           <Th>Coordonnées GPS</Th>
           <Th alignement="droite">
             <span className="sr-only">Actions</span>
@@ -200,8 +219,11 @@ export default function QuartiersPage() {
               <Tr key={quartier.id}>
                 <Td className="font-semibold">{quartier.nom}</Td>
                 <Td className="text-texte2">{[quartier.ville?.nom, quartier.ville?.pays?.nom].filter(Boolean).join(" · ")}</Td>
+                <Td className="text-texte2">{quartier.ville?.region?.nom ?? "—"}</Td>
                 <Td className="whitespace-nowrap font-mono text-ref text-texte2">
-                  {quartier.latitude.toFixed(DECIMALES_GPS)}, {quartier.longitude.toFixed(DECIMALES_GPS)}
+                  {quartier.latitude != null && quartier.longitude != null
+                    ? `${quartier.latitude.toFixed(DECIMALES_GPS)}, ${quartier.longitude.toFixed(DECIMALES_GPS)}`
+                    : "Non renseignées"}
                 </Td>
                 <Td alignement="droite">
                   <div className="flex justify-end gap-2">

@@ -7,7 +7,7 @@ import { messageErreurApi } from "@/lib/erreurApi";
 import type { TypeLogement } from "@/api/typeLogement";
 import type { TypeTransaction } from "@/api/typeTransaction";
 import type { StatutBien } from "@/api/statutBien";
-import { fetchQuartierProche, type Pays, type Ville, type Quartier } from "@/api/geo";
+import { fetchQuartierProche, fetchVilles, type Pays, type Region, type Ville, type Quartier } from "@/api/geo";
 import { isAxiosError } from "axios";
 import { fetchChampsForTypeLogement } from "@/api/typeLogementChamp";
 import { fetchEquipementsForTypeLogement } from "@/api/typeLogementEquipement";
@@ -17,7 +17,7 @@ import { useTypeTransactions } from "@/hooks/useTypeTransactions";
 import { useStatutsBien } from "@/hooks/useStatutsBien";
 import { useBienById, useBrouillonBien, useCreateBien, useEnregistrerBrouillon } from "@/hooks/useBien";
 import { useBailActif } from "@/hooks/useBail";
-import { usePays, useVilles, useQuartiers } from "@/hooks/useGeo";
+import { usePays, useRegions, useVillesByRegion, useQuartiers } from "@/hooks/useGeo";
 import { useChampsForTypeLogement } from "@/hooks/useTypeLogementChamp";
 import { validateDynamicValues } from "@/components/form/validateDynamicValues";
 import { DESCRIPTION_MAX, DESCRIPTION_MIN, ETAPES, ETAPES_VALIDEES, FREQUENCES, PHOTOS_MIN, type EtapeId } from "./etapes";
@@ -66,6 +66,7 @@ export interface AnnonceValeurs {
   titre: string;
   description: string;
   pays: Pays | null;
+  region: Region | null;
   ville: Ville | null;
   quartier: Quartier | null;
   latitude: number | null;
@@ -104,7 +105,7 @@ export interface AnnonceValeurs {
 
 const VALEURS_INITIALES: AnnonceValeurs = {
   typeLogement: null, typeTransaction: null, statutBien: null, titre: "", description: "",
-  pays: null, ville: null, quartier: null, latitude: null, longitude: null, positionGps: null, adresse: "", pointRepere: "",
+  pays: null, region: null, ville: null, quartier: null, latitude: null, longitude: null, positionGps: null, adresse: "", pointRepere: "",
   surface: "", etage: "", nbChambres: 0, nbCuisines: 0, nbSalons: 0, nbSdb: 0, nbWc: 0,
   prix: "", caution: "", frequence: "mensuel", chargesIncluses: false, disponibleLe: "",
   meuble: false, fumeurs: false, animaux: false, parking: false, ascenseur: false,
@@ -183,7 +184,8 @@ export function useAnnonceForm() {
   const majChamp = <K extends keyof AnnonceValeurs>(cle: K, valeur: AnnonceValeurs[K]) =>
     setV((prec) => ({ ...prec, [cle]: valeur }));
 
-  const villes = useVilles(v.pays?.id ?? null);
+  const regions = useRegions(v.pays?.id ?? null);
+  const villes = useVillesByRegion(v.region?.id ?? null);
   const quartiers = useQuartiers(v.ville?.id ?? null);
   const champsType = useChampsForTypeLogement(v.typeLogement?.id ?? "");
 
@@ -217,6 +219,7 @@ export function useAnnonceForm() {
   // ensuite par l'enregistrement automatique ne doit pas écraser la saisie en cours.
   const cleReprise = editId ?? "creation";
   const initialiseRef = useRef<string | null>(null);
+  const regionInitialiseeRef = useRef(false);
   const villeInitialiseeRef = useRef(false);
   const quartierInitialiseRef = useRef(false);
   useEffect(() => {
@@ -224,6 +227,7 @@ export function useAnnonceForm() {
     if (editId ? !bienAModifier : !brouillonCharge) return;
     if (types.isLoading || transactions.isLoading || statuts.isLoading || paysListe.isLoading) return;
     initialiseRef.current = cleReprise;
+    regionInitialiseeRef.current = !source;
     villeInitialiseeRef.current = !source;
     quartierInitialiseRef.current = !source;
     if (!source) return;
@@ -234,17 +238,51 @@ export function useAnnonceForm() {
       typeTransaction: transactions.data?.find((t) => t.id === source.typeTransactionId) ?? null,
       statutBien: statuts.data?.find((s) => s.id === source.statutBienId) ?? null,
       pays: paysListe.data?.find((p) => p.nom === source.pays) ?? null,
+      region: null,
+      ville: null,
+      quartier: null,
     });
   }, [cleReprise, editId, bienAModifier, brouillonCharge, source, maj, types.isLoading, transactions.isLoading, statuts.isLoading, paysListe.isLoading, types.data, transactions.data, statuts.data, paysListe.data]);
 
   useEffect(() => {
-    if (!source?.region || villeInitialiseeRef.current || villes.isLoading || !villes.data?.length) return;
-    const ville = villes.data.find((x) => x.nom === source.region);
+    if (!source?.region || regionInitialiseeRef.current || regions.isLoading || !regions.data) return;
+    let annule = false;
+    const regionEnregistree = regions.data.find((region) => region.nom === source.region);
+    if (regionEnregistree) {
+      maj({ region: regionEnregistree });
+      regionInitialiseeRef.current = true;
+      return;
+    }
+
+    // Legacy annonces stored the city name in `region`; resolve it before editing.
+    const paysId = paysListe.data?.find((pays) => pays.nom === source.pays)?.id;
+    if (!paysId) {
+      regionInitialiseeRef.current = true;
+      return;
+    }
+    void fetchVilles(paysId).then((villesPays) => {
+      if (annule) return;
+      const villeLegacy = villesPays.find((ville) => ville.nom === (source.ville || source.region));
+      if (villeLegacy?.region) {
+        maj({ region: regions.data?.find((region) => region.id === villeLegacy.region?.id) ?? null, ville: villeLegacy });
+      }
+      regionInitialiseeRef.current = true;
+      villeInitialiseeRef.current = true;
+    }).catch(() => {
+      regionInitialiseeRef.current = true;
+      villeInitialiseeRef.current = true;
+    });
+    return () => { annule = true; };
+  }, [source, maj, regions.data, regions.isLoading, paysListe.data]);
+
+  useEffect(() => {
+    if (!source?.ville || villeInitialiseeRef.current || villes.isLoading || !villes.data?.length || v.ville) return;
+    const ville = villes.data.find((x) => x.nom === source.ville);
     if (ville) {
       maj({ ville });
       villeInitialiseeRef.current = true;
     }
-  }, [source, maj, villes.data, villes.isLoading]);
+  }, [source, maj, villes.data, villes.isLoading, v.ville]);
 
   useEffect(() => {
     if (!source?.quartier || quartierInitialiseRef.current || quartiers.isLoading || !quartiers.data?.length || v.quartier) return;
@@ -342,8 +380,8 @@ export function useAnnonceForm() {
     }
     if (id === "localisation") {
       if (!v.pays) e.pays = "Choisissez le pays.";
-      if (!v.ville) e.region = "Choisissez la région.";
-      if (!v.quartier) e.quartier = "Choisissez le quartier.";
+      if (!v.region) e.region = "Choisissez la région.";
+      if (!v.ville) e.ville = "Choisissez la ville ou la commune.";
     }
     if (id === "caracteristiques" && surfaceObligatoire && !nombreOuNull(v.surface)) {
       e.surface = "Indiquez la surface en m².";
@@ -390,7 +428,8 @@ export function useAnnonceForm() {
     typeTransactionId: v.typeTransaction?.id,
     statutBienId: v.statutBien?.id,
     pays: v.pays?.nom,
-    region: v.ville?.nom,
+    region: v.region?.nom,
+    ville: v.ville?.nom,
     quartier: v.quartier?.nom,
     adresse: v.adresse.trim() || undefined,
     pointRepere: v.pointRepere.trim() || undefined,
@@ -479,9 +518,10 @@ export function useAnnonceForm() {
       async ({ coords }) => {
         try {
           const quartier = await fetchQuartierProche(coords.latitude, coords.longitude);
-          const { pays, ...ville } = quartier.ville;
+          const { pays, region, ...ville } = quartier.ville;
           maj({
             pays,
+            region: region ?? null,
             ville,
             quartier,
             latitude: quartier.latitude,
@@ -600,13 +640,17 @@ export function useAnnonceForm() {
       transactions: transactions.data ?? [],
       statuts: statuts.data ?? [],
       pays: paysListe.data ?? [],
+      regions: regions.data ?? [],
       villes: villes.data ?? [],
       quartiers: quartiers.data ?? [],
       chargement: types.isLoading || transactions.isLoading || statuts.isLoading,
+      regionsChargement: regions.isLoading,
       villesChargement: villes.isLoading,
       quartiersChargement: quartiers.isLoading,
+      regionsErreur: regions.isError,
       villesErreur: villes.isError,
       quartiersErreur: quartiers.isError,
+      rechargerRegions: () => void regions.refetch(),
       rechargerVilles: () => void villes.refetch(),
       rechargerQuartiers: () => void quartiers.refetch(),
     },

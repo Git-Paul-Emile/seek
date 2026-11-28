@@ -391,6 +391,20 @@ paths:
       responses:
         "200":
           description: Liste des pays
+  /api/geo/pays/{paysId}/regions:
+    get:
+      tags:
+        - Geo
+      summary: Régions d'un pays
+      parameters:
+        - name: paysId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Liste des régions
   /api/geo/pays/{paysId}/villes:
     get:
       tags:
@@ -405,6 +419,20 @@ paths:
       responses:
         "200":
           description: Liste des villes
+  /api/geo/regions/{regionId}/villes:
+    get:
+      tags:
+        - Geo
+      summary: Villes et communes d'une région
+      parameters:
+        - name: regionId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Liste des villes et communes
   /api/geo/villes/{villeId}/quartiers:
     get:
       tags:
@@ -438,6 +466,57 @@ paths:
       responses:
         "201":
           description: Pays créé
+  /api/geo/admin/regions:
+    get:
+      tags:
+        - Geo
+      summary: Toutes les régions (admin)
+      security:
+        - cookieAuth: []
+      responses:
+        "200":
+          description: Liste des régions
+  /api/geo/regions:
+    post:
+      tags:
+        - Geo
+      summary: Créer une région (admin)
+      security:
+        - cookieAuth: []
+      responses:
+        "201":
+          description: Région créée
+  /api/geo/regions/{id}:
+    put:
+      tags:
+        - Geo
+      summary: Modifier une région (admin)
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Région modifiée
+    delete:
+      tags:
+        - Geo
+      summary: Supprimer une région (admin)
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Région supprimée
   /api/geo/pays/{id}:
     put:
       tags:

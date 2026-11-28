@@ -4,6 +4,7 @@ import { PrismaClient } from '../src/generated/prisma/client.js';
 import type { Seeder } from './seeders/seeder.interface.js';
 import { PaysSeeder } from './seeders/pays.seeder.js';
 import { VilleSeeder } from './seeders/ville.seeder.js';
+import { RegionSeeder } from './seeders/region.seeder.js';
 import { AdminSeeder } from './seeders/admin.seeder.js';
 import { TypeLogementSeeder } from './seeders/type-logement.seeder.js';
 import { TypeTransactionSeeder } from './seeders/type-transaction.seeder.js';
@@ -36,37 +37,39 @@ dotenv.config();
  * Ordre d'exécution — respecter les dépendances entre entités :
  *  0.  ConfigSite       (indépendant)
  *  1.  Pays             (référencé par Ville)
- *  2.  Ville            (dépend de Pays)
- *  3.  Quartier         (dépend de Ville)
- *  4.  Admin            (indépendant)
- *  5.  TypeLogement     (upsert — ajoute Chambre si absent)
- *  6.  TypeTransaction  (upsert)
- *  7.  StatutBien       (upsert)
- *  8.  Categorie        (catégories Meuble et Équipement)
- *  9.  Meuble           (dépend de Categorie)
- * 10.  Equipement       (dépend de Categorie)
- * 11.  ModeleContrat    (indépendant)
- * 12.  Temoignage       (upsert)
- * 13.  FormulePremium   (upsert)
- * 14.  ConfigMonetisation (indépendant)
- * 15.  PageLegale       (indépendant)
- * 16.  Champ            (dépend de TypeLogement)
- * 17.  Proprietaire     (indépendant)
- * 18.  Bien             (dépend de Proprietaire, Quartier, TypeLogement, TypeTransaction, StatutBien, Meuble, Equipement, Champ)
- * 19.  Locataire        (dépend de Proprietaire)
- * 20.  ComptePublic     (dépend de Locataire, Proprietaire)
- * 21.  Engagement       (Favori, VueBien, Signalement, Alerte — dépend de ComptePublic, Bien)
- * 22.  BailInvitation   (dépend de Proprietaire, Bien, Locataire)
- * 23.  BailLocation     (bail + contrat + échéancier + caution — dépend de Proprietaire, Bien, Locataire, ModeleContrat)
- * 24.  PromotionHistory (dépend de Bien premium, FormulePremium)
- * 25.  Messaging        (Notification, MessageInterne, MessageInterneLocataire)
- * 26.  SessionArtifacts (jetons factices — dépend de Admin, Proprietaire, Locataire, ComptePublic)
+ *  2.  Region           (dépend de Pays)
+ *  3.  Ville            (dépend de Pays)
+ *  4.  Quartier         (dépend de Ville)
+ *  5.  Admin            (indépendant)
+ *  6.  TypeLogement     (upsert — ajoute Chambre si absent)
+ *  7.  TypeTransaction  (upsert)
+ *  8.  StatutBien       (upsert)
+ *  9.  Categorie        (catégories Meuble et Équipement)
+ *  10.  Meuble           (dépend de Categorie)
+ * 11.  Equipement       (dépend de Categorie)
+ * 12.  ModeleContrat    (indépendant)
+ * 13.  Temoignage       (upsert)
+ * 14.  FormulePremium   (upsert)
+ * 15.  ConfigMonetisation (indépendant)
+ * 16.  PageLegale       (indépendant)
+ * 17.  Champ            (dépend de TypeLogement)
+ * 18.  Proprietaire     (indépendant)
+ * 19.  Bien             (dépend de Proprietaire, Quartier, TypeLogement, TypeTransaction, StatutBien, Meuble, Equipement, Champ)
+ * 20.  Locataire        (dépend de Proprietaire)
+ * 21.  ComptePublic     (dépend de Locataire, Proprietaire)
+ * 22.  Engagement       (Favori, VueBien, Signalement, Alerte — dépend de ComptePublic, Bien)
+ * 23.  BailInvitation   (dépend de Proprietaire, Bien, Locataire)
+ * 24.  BailLocation     (bail + contrat + échéancier + caution — dépend de Proprietaire, Bien, Locataire, ModeleContrat)
+ * 25.  PromotionHistory (dépend de Bien premium, FormulePremium)
+ * 26.  Messaging        (Notification, MessageInterne, MessageInterneLocataire)
+ * 27.  SessionArtifacts (jetons factices — dépend de Admin, Proprietaire, Locataire, ComptePublic)
  *
  * Pour ajouter un seeder : créer son fichier dans ./seeders/ et l'ajouter ici.
  */
 const SEEDERS: readonly Seeder[] = [
   new ConfigSiteSeeder(),
   new PaysSeeder(),
+  new RegionSeeder(),
   new VilleSeeder(),
   new QuartierSeeder(),
   new AdminSeeder(),

@@ -1,19 +1,8 @@
 /**
- * Quartiers, villages et localités du Sénégal, groupés par ville (commune),
- * avec leurs coordonnées GPS. 25 515 entrées issues du recensement ANSD 2023.
- *
- * Précision des coordonnées :
- *  - 1 911 localités disposent d'un point propre, relevé dans OpenStreetMap
- *    (nœud `place` de même nom, à moins de 30 km du chef-lieu de la commune) ;
- *  - les autres reprennent la coordonnée du chef-lieu de leur commune, seule
- *    donnée disponible. Aucune coordonnée n'est inventée.
- *
- * Structure : { ville, quartiers: [{ nom, latitude, longitude }] }
- * Les noms de ville correspondent exactement à ceux de VILLES_SENEGAL.
- *
- * Fichier de données pur — aucune logique métier.
+ * Ancien catalogue ANSD de quartiers et localités, conservé comme source de référence.
+ * Le seed actif utilise désormais la sélection vérifiée de localites-senegal.data.ts.
+ * Les coordonnées de cette ancienne liste ne sont pas réutilisées automatiquement.
  */
-
 export interface QuartierData {
   readonly nom: string;
   readonly latitude: number;

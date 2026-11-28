@@ -1,20 +1,10 @@
 /**
- * Villes du Sénégal — niveau « commune », l'échelon administratif de base
- * (collectivité territoriale). 552 communes, réparties sur 14 régions
- * et 46 départements.
- *
- * Coordonnées : chef-lieu de la commune (WGS 84, degrés décimaux).
- * Source : recensement ANSD 2023 / limites GADM.
- *
- * `departement` et `region` ne sont pas persistés — le schéma Prisma s'arrête
- * au couple Pays → Ville. Ils documentent le rattachement administratif et
- * justifient le suffixe des trois communes homonymes (Dinguiraye,
- * Medina Gounass, Missirah), que la contrainte @@unique([nom, paysId])
- * interdirait sinon de distinguer.
+ * Catalogue ANSD des communes sénégalaises et de leurs centroïdes.
+ * VilleSeeder ne crée que la sélection maintenue dans localites-senegal.data.ts ;
+ * ce catalogue sert à enrichir les villes sélectionnées quand un nom correspond.
  *
  * Fichier de données pur — aucune logique métier.
  */
-
 export interface VilleData {
   readonly nom: string;
   readonly latitude: number;

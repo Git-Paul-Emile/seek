@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from "react";
+import { Fragment, useId, type ReactNode } from "react";
 import { Building2, ChevronDown, MapPin, Search, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { useHomeSearch } from "@/hooks/useHomeSearch";
@@ -71,19 +71,24 @@ export function HomeSearchForm({ search }: { search: HomeSearch }) {
           ))}
         </SearchField>
         <SearchField
-          label="Ville ou quartier"
+          label="Région, ville ou quartier"
           icon={MapPin}
           value={search.lieu}
           onChange={search.setLieu}
           placeholder="Tout le Sénégal"
         >
           {search.lieuGroups.map((group) => (
-            <optgroup key={group.ville} label={group.ville}>
-              <option value={search.lieuValue(group.ville)}>{`Tout ${group.ville}`}</option>
-              {group.quartiers.map((quartier) => (
-                <option key={quartier} value={search.lieuValue(group.ville, quartier)}>
-                  {`${quartier}, ${group.ville}`}
-                </option>
+            <optgroup key={group.region} label={`Région de ${group.region}`}>
+              <option value={search.regionValue(group.region)}>{`Toute la région de ${group.region}`}</option>
+              {group.villes.map((ville) => (
+                <Fragment key={ville.nom}>
+                  <option key={`ville-${ville.nom}`} value={search.lieuValue(ville.nom)}>{`${ville.nom} (ville / commune)`}</option>
+                  {ville.quartiers.map((quartier) => (
+                    <option key={`${ville.nom}-${quartier}`} value={search.lieuValue(ville.nom, quartier)}>
+                      {`${quartier}, ${ville.nom}`}
+                    </option>
+                  ))}
+                </Fragment>
               ))}
             </optgroup>
           ))}

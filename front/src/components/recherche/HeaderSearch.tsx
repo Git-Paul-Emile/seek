@@ -1,6 +1,6 @@
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useId, useState, type ReactNode } from "react";
 import { Search } from "lucide-react";
-import { BUDGETS, LIEU_SEPARATOR, type TransactionChoice } from "@/hooks/useHomeSearch";
+import { BUDGETS, lireValeurLieu, valeurDepuisFiltresLieu, valeurRegion, valeurVille, valeurQuartier, type TransactionChoice } from "@/hooks/useHomeSearch";
 import { useLieux } from "@/hooks/useRecherche";
 import { useRechercheFilters } from "@/hooks/useRechercheFilters";
 import { useTypeLogements } from "@/hooks/useTypeLogements";
@@ -39,9 +39,7 @@ export function HeaderSearch() {
   const { data: lieux } = useLieux();
 
   const lieuFromUrl = () => {
-    const ville = filters.get("ville");
-    const quartier = filters.get("quartier");
-    return quartier ? `${ville}${LIEU_SEPARATOR}${quartier}` : ville;
+    return valeurDepuisFiltresLieu({ region: filters.get("region"), ville: filters.get("ville"), quartier: filters.get("quartier") });
   };
   const [type, setType] = useState(filters.get("typeLogement"));
   const [lieu, setLieu] = useState(lieuFromUrl);
@@ -56,12 +54,20 @@ export function HeaderSearch() {
   }, [filters.searchParams]);
 
   const transaction: TransactionChoice = filters.get("typeTransaction") === "vente" ? "vente" : "location";
-  const villes = lieux?.villes ?? [];
-
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
-    const [ville = "", quartier = ""] = lieu.split(LIEU_SEPARATOR);
-    filters.update({ typeLogement: type, ville, quartier, prixMax: budget, lat: null, lng: null, pointLabel: null, radius: null });
+    const selection = lireValeurLieu(lieu);
+    filters.update({
+      typeLogement: type,
+      region: selection.region ?? null,
+      ville: selection.ville ?? null,
+      quartier: selection.quartier ?? null,
+      prixMax: budget,
+      lat: null,
+      lng: null,
+      pointLabel: null,
+      radius: null,
+    });
   };
 
   return (
@@ -81,16 +87,21 @@ export function HeaderSearch() {
       </CompactField>
       <CompactField label="Où" value={lieu} onChange={setLieu}>
         <option value="">Tout le Sénégal</option>
-        {villes.map((ville) => (
-          <optgroup key={ville} label={ville}>
-            <option value={ville}>{`${ville} et alentours`}</option>
-            {(lieux?.quartiers ?? [])
-              .filter((q) => q.ville === ville)
-              .map((q) => (
-                <option key={q.nom} value={`${ville}${LIEU_SEPARATOR}${q.nom}`}>
-                  {`${q.nom}, ${ville}`}
-                </option>
-              ))}
+        {(lieux?.regions ?? []).map((region) => (
+          <optgroup key={region} label={`Région de ${region}`}>
+            <option value={valeurRegion(region)}>{`Toute la région de ${region}`}</option>
+            {(lieux?.villesParRegion ?? []).filter((ville) => ville.region === region).map((ville) => (
+              <Fragment key={ville.nom}>
+                <option value={valeurVille(ville.nom)}>{`${ville.nom} (ville / commune)`}</option>
+                {(lieux?.quartiers ?? [])
+                  .filter((quartier) => quartier.region === region && quartier.ville === ville.nom)
+                  .map((quartier) => (
+                    <option key={`${ville.nom}-${quartier.nom}`} value={valeurQuartier(ville.nom, quartier.nom)}>
+                      {`${quartier.nom}, ${ville.nom}`}
+                    </option>
+                  ))}
+              </Fragment>
+            ))}
           </optgroup>
         ))}
       </CompactField>

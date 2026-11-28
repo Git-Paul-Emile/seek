@@ -125,7 +125,7 @@ export function EtapeRecapitulatif({ form }: { form: AnnonceForm }) {
         <IntituleGroupe>Relisez votre annonce</IntituleGroupe>
         <dl className="divide-y divide-filet rounded-card border border-filet px-5">
           <LigneResume form={form} etape="type" titre="Type" valeur={[v.typeLogement?.nom, v.typeTransaction?.nom].filter(Boolean).join(" · ")} />
-          <LigneResume form={form} etape="localisation" titre="Localisation" valeur={[v.quartier?.nom, v.ville?.nom, v.pays?.nom].filter(Boolean).join(", ")} />
+          <LigneResume form={form} etape="localisation" titre="Localisation" valeur={[v.quartier?.nom, v.ville?.nom, v.region?.nom, v.pays?.nom].filter(Boolean).join(", ")} />
           <LigneResume form={form} etape="caracteristiques" titre="Caractéristiques" valeur={pieces.join(" · ")} />
           <LigneResume form={form} etape="equipements" titre="Équipements" valeur={v.equipementIds.length ? `${v.equipementIds.length} sélectionné(s)` : ""} />
           <LigneResume form={form} etape="meubles" titre="Meubles" valeur={v.meuble ? `Meublé · ${v.meubleIds.length} meuble(s)` : "Non meublé"} />

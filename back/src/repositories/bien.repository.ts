@@ -402,18 +402,21 @@ export const getDistinctLieux = async () => {
     return cached;
   }
   
-  const [quartierRows, villeRows] = await prisma.$transaction([
+  const [quartierRows, villeRows, regionRows] = await prisma.$transaction([
     prisma.quartier.findMany({
-      select: { nom: true, ville: { select: { nom: true } } },
+      select: { nom: true, ville: { select: { nom: true, region: { select: { nom: true } } } } },
       orderBy: { nom: "asc" },
     }),
     prisma.ville.findMany({
-      select: { nom: true },
+      select: { nom: true, region: { select: { nom: true } } },
       orderBy: { nom: "asc" },
     }),
+    prisma.region.findMany({ select: { nom: true }, orderBy: { nom: "asc" } }),
   ]);
   const result = {
-    quartiers: quartierRows.map((r) => ({ nom: r.nom, ville: r.ville.nom })),
+    regions: regionRows.map((r) => r.nom),
+    villesParRegion: villeRows.map((r) => ({ nom: r.nom, region: r.region?.nom ?? null })),
+    quartiers: quartierRows.map((r) => ({ nom: r.nom, ville: r.ville.nom, region: r.ville.region?.nom ?? null })),
     villes:    villeRows.map((r) => r.nom),
   };
   
@@ -445,6 +448,7 @@ const INCLUDE_PUBLIC = {
 } as const;
 
 export const searchAnnoncePubliques = async (params: {
+  region?: string;
   ville?: string;
   quartier?: string;
   typeLogementSlug?: string;
@@ -490,16 +494,14 @@ export const searchAnnoncePubliques = async (params: {
 
   const where: any = { statutAnnonce: "PUBLIE", actif: true };
 
+  if (params.region?.trim()) {
+    where.region = { equals: params.region.trim(), mode: "insensitive" };
+  }
+
   // Filtre ville (ignoré si mode proximité actif : le point précis prime sur la ville)
   if (!params.lat && params.ville?.trim()) {
     const v = params.ville.trim();
-    where.AND = [
-      ...(where.AND ?? []),
-      { OR: [
-        { ville:  { equals: v, mode: "insensitive" } },
-        { region: { equals: v, mode: "insensitive" } },
-      ]},
-    ];
+    where.ville = { equals: v, mode: "insensitive" };
   }
   // Filtre quartier : appliqué même en mode proximité, pour permettre de restreindre
   // une recherche par point précis à un quartier donné (tri par distance conservé)
