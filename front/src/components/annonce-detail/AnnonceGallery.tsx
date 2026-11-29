@@ -85,11 +85,11 @@ export function AnnonceGallery({ bien, onShare }: AnnonceGalleryProps) {
       </div>
 
       {photos.length > 1 && (
-        <div className="absolute inset-y-0 left-4 right-4 hidden items-center justify-between lg:flex">
-          <button type="button" aria-label="Photo précédente" onClick={() => allerA(index - 1)} className={boutonRond}>
+        <div className="pointer-events-none absolute inset-y-0 left-4 right-4 hidden items-center justify-between lg:flex">
+          <button type="button" aria-label="Photo précédente" onClick={() => allerA(index - 1)} className={cn(boutonRond, "pointer-events-auto")}>
             <ChevronLeft aria-hidden className="size-6" />
           </button>
-          <button type="button" aria-label="Photo suivante" onClick={() => allerA(index + 1)} className={boutonRond}>
+          <button type="button" aria-label="Photo suivante" onClick={() => allerA(index + 1)} className={cn(boutonRond, "pointer-events-auto")}>
             <ChevronRight aria-hidden className="size-6" />
           </button>
         </div>
