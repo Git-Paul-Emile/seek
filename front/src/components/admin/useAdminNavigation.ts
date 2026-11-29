@@ -2,7 +2,6 @@ import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import {
   ArrowUpRight,
-  Bell,
   CreditCard,
   FileText,
   Flag,
@@ -161,7 +160,6 @@ export function useAdminNavigation() {
         },
       ],
     },
-    { titre: "Compte", liens: [{ to: "/admin/notifications", label: "Notifications", icon: Bell, badge: nbNonLues }] },
   ];
 
   return {

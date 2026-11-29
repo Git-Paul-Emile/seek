@@ -5,11 +5,12 @@ import { useAdminHistoriqueTransactions, useAdminStatsTransactions } from "@/hoo
 import { paginationServeur } from "@/hooks/usePagination";
 import type { Transaction } from "@/api/transaction";
 import { Button } from "@/components/ui/button";
-import { NativeSelect } from "@/components/ui/NativeSelect";
+import { SearchField } from "@/components/home/HomeSearchForm";
 import Pagination from "@/components/ui/Pagination";
 import { SheetDialog } from "@/components/ui/SheetDialog";
 import { StatusBadge, type StatusTone } from "@/components/ui/StatusBadge";
 import { KpiCard } from "@/components/owner/dashboard/KpiCard";
+import { EvolutionMensuelle } from "@/components/charts/EvolutionMensuelle";
 import {
   EnTeteAdmin,
   LigneChargement,
@@ -72,24 +73,10 @@ function exporterCsv(transactions: Transaction[]) {
   URL.revokeObjectURL(url);
 }
 
-function Tendance({ mois }: { mois: { label: string; montant: number; count: number }[] }) {
-  const max = Math.max(...mois.map(({ montant }) => montant), 1);
+function Tendance({ mois }: { mois: { mois: string; label: string; montant: number; count: number }[] }) {
   return (
     <SectionAdmin titre="Douze derniers mois">
-      <ul className="space-y-3">
-        {mois.map(({ label, montant, count }) => (
-          <li key={label} className="grid grid-cols-[56px_1fr_auto] items-center gap-3 text-body-m">
-            <span className="text-texte2">{label}</span>
-            <span aria-hidden className="h-3 overflow-hidden rounded-full bg-surface">
-              <span className="block h-full rounded-full bg-baobab" style={{ width: `${(montant / max) * 100}%` }} />
-            </span>
-            <span className="text-right tabular-nums text-encre">
-              <span className="font-semibold">{formatMontant(montant)} FCFA</span>
-              <span className="text-texte2"> · {count}</span>
-            </span>
-          </li>
-        ))}
-      </ul>
+      <EvolutionMensuelle data={mois.map(({ mois: cle, label, montant, count }) => ({ mois: cle, label, montant, count }))} />
     </SectionAdmin>
   );
 }
@@ -203,36 +190,36 @@ export default function TransactionsAdmin() {
 
       <div className="grid gap-3 lg:grid-cols-[1fr_auto_auto]">
         <RechercheAdmin label="Rechercher une transaction" placeholder="Référence ou téléphone" value={recherche} onChange={setRecherche} />
-        <NativeSelect
-          aria-label="Type de transaction"
+        <div className="w-full rounded-control border border-filet bg-white lg:w-60">
+          <SearchField
+          label="Type de transaction"
+          icon={Wallet}
           value={type}
-          onChange={(event) => {
-            setType(event.target.value);
+          onChange={(valeur) => {
+            setType(valeur);
             setPage(1);
           }}
-          className="lg:w-48"
-        >
-          <option value="">Type : tous</option>
-          {Object.entries(TYPE_LABELS).map(([valeur, label]) => (
-            <option key={valeur} value={valeur}>
-              Type : {label}
-            </option>
-          ))}
-        </NativeSelect>
-        <NativeSelect
-          aria-label="Statut de la transaction"
+          placeholder="Tous les types"
+          options={Object.entries(TYPE_LABELS).map(([valeur, label]) => ({ value: valeur, label }))}
+          />
+        </div>
+        <div className="w-full rounded-control border border-filet bg-white lg:w-60">
+          <SearchField
+          label="Statut de la transaction"
+          icon={CircleCheck}
           value={statut}
-          onChange={(event) => {
-            setStatut(event.target.value);
+          onChange={(valeur) => {
+            setStatut(valeur);
             setPage(1);
           }}
-          className="lg:w-52"
-        >
-          <option value="">Statut : tous</option>
-          <option value="CONFIRME">Statut : confirmée</option>
-          <option value="EN_ATTENTE">Statut : en attente</option>
-          <option value="ECHOUE">Statut : échouée</option>
-        </NativeSelect>
+          placeholder="Tous les statuts"
+          options={[
+            { value: "CONFIRME", label: "Confirmée" },
+            { value: "EN_ATTENTE", label: "En attente" },
+            { value: "ECHOUE", label: "Échouée" },
+          ]}
+          />
+        </div>
       </div>
 
       <Tableau label="Transactions">

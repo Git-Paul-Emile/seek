@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   ArrowUpRight,
-  Bell,
   ChevronRight,
   IdCard,
   LogOut,
@@ -16,6 +15,7 @@ import { Logo } from "@/components/brand/Logo";
 import { BottomNav, type BottomNavItem } from "@/components/ui/BottomNav";
 import { useOwnerAuth } from "@/context/OwnerAuthContext";
 import { useOwnerNavigation } from "./useOwnerNavigation";
+import { OwnerNotificationMenu } from "./OwnerNotificationMenu";
 
 // Navigation mobile de l'espace propriétaire (charte, planches 27 et 33) :
 // en-tête blanc, cinq onglets Tableau / Biens / Locataires / Paiements / Plus.
@@ -24,24 +24,12 @@ const ONGLETS_PRINCIPAUX = 4;
 
 /** En-tête mobile des pages internes. Le tableau de bord a son propre bandeau. */
 export function OwnerMobileHeader() {
-  const { nbNonLues } = useOwnerNavigation();
   return (
     <header className="fixed inset-x-0 top-0 z-40 flex h-14 items-center justify-between border-b border-filet bg-white px-4 lg:hidden">
       <Link to="/owner/dashboard" aria-label="Tableau de bord">
         <Logo height={24} />
       </Link>
-      <Link
-        to="/owner/notifications"
-        aria-label={nbNonLues ? `Notifications, ${nbNonLues} non lues` : "Notifications"}
-        className="relative flex size-11 items-center justify-center rounded-full text-encre hover:bg-surface"
-      >
-        <Bell aria-hidden className="size-6" strokeWidth={1.75} />
-        {nbNonLues ? (
-          <span className="absolute right-1 top-1 flex min-w-5 items-center justify-center rounded-full bg-soleil px-1 text-caption font-bold text-encre">
-            {nbNonLues > 9 ? "9+" : nbNonLues}
-          </span>
-        ) : null}
-      </Link>
+      <OwnerNotificationMenu />
     </header>
   );
 }
@@ -56,7 +44,7 @@ interface LienPlus {
 function PlusSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { logout } = useOwnerAuth();
   const navigate = useNavigate();
-  const { nbNonLues, initiales, nomComplet, sousTitre } = useOwnerNavigation();
+  const { initiales, nomComplet, sousTitre } = useOwnerNavigation();
 
   useEffect(() => {
     if (!open) return;
@@ -72,7 +60,6 @@ function PlusSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   if (!open) return null;
 
   const liens: LienPlus[] = [
-    { to: "/owner/notifications", label: "Notifications", icon: Bell, badge: nbNonLues },
     { to: "/owner/loyers-retard", label: "Loyers en retard", icon: TriangleAlert },
     { to: "/owner/verification", label: "Vérification d'identité", icon: IdCard },
     { to: "/owner/profile", label: "Mon profil", icon: UserRound },
@@ -85,7 +72,7 @@ function PlusSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   };
 
   return (
-    <div className="fixed inset-0 z-[60] lg:hidden" role="dialog" aria-modal="true" aria-label="Plus d'options">
+    <div className="modal-no-scrollbars fixed inset-0 z-[60] lg:hidden" role="dialog" aria-modal="true" aria-label="Plus d'options">
       <div className="absolute inset-0 bg-encre/40" onClick={onClose} aria-hidden />
       <div className="absolute inset-x-0 bottom-0 rounded-t-sheet bg-white px-4 pb-[calc(16px+env(safe-area-inset-bottom))] pt-3 animate-slide-up">
         <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-filet" aria-hidden />

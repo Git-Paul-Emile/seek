@@ -1,11 +1,12 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { format } from "date-fns";
 import { toast } from "sonner";
+import { Users } from "lucide-react";
 import { useProprietaires, useLocataires, useSuspendreProprietaire, useReactiverProprietaire, useSuspendreLocataire, useReactiverLocataire } from "@/hooks/useSuspension";
 import type { LocataireListItem, ProprietaireListItem } from "@/api/suspension";
 import { Button } from "@/components/ui/button";
 import ConfirmModal from "@/components/ui/ConfirmModal";
-import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { SearchField } from "@/components/home/HomeSearchForm";
 import { FenetreSuspension } from "@/components/admin/comptes/FenetreSuspension";
 import { SheetDialog } from "@/components/ui/SheetDialog";
 import { StatusBadge } from "@/components/ui/StatusBadge";
@@ -168,18 +169,23 @@ export default function SuspensionsPage() {
       />
 
       <div className="mb-4 grid gap-3 lg:flex lg:items-center lg:justify-between">
-        <SegmentedControl<Public>
-          label="Type de compte"
-          options={[
-            { value: "proprietaires", label: `Propriétaires${compteurPublic(proprietaires.data)}` },
-            { value: "locataires", label: `Locataires${compteurPublic(locataires.data)}` },
-          ]}
-          value={publicVise}
-          onChange={(valeur) => {
-            setPublicVise(valeur);
-            setOuvert(null);
-          }}
-        />
+        <div className="w-full rounded-control border border-filet bg-white sm:max-w-[320px]">
+          <SearchField
+            label="Type de compte"
+            icon={Users}
+            value={publicVise}
+            onChange={(valeur) => {
+              setPublicVise(valeur as Public);
+              setOuvert(null);
+            }}
+            placeholder="Choisir un type"
+            includePlaceholder={false}
+            options={[
+              { value: "proprietaires", label: `Propriétaires${compteurPublic(proprietaires.data)}` },
+              { value: "locataires", label: `Locataires${compteurPublic(locataires.data)}` },
+            ]}
+          />
+        </div>
         <FiltresStatut<FiltreStatut> label="Filtrer par statut" options={filtres} valeur={statut} onChange={setStatut} />
       </div>
 

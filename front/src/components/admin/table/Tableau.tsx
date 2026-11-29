@@ -1,7 +1,7 @@
 import type { ReactNode, TdHTMLAttributes, ThHTMLAttributes } from "react";
 import { Link } from "react-router-dom";
-import { ChevronLeft, Loader2, Search } from "lucide-react";
-import { Chip } from "@/components/ui/Chip";
+import { ChevronLeft, ListFilter, Loader2, Search } from "lucide-react";
+import { SearchField } from "@/components/home/HomeSearchForm";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
@@ -45,9 +45,9 @@ export function EnTeteAdmin({
 /** Champ de recherche de la barre de filtres. */
 export function RechercheAdmin({ value, onChange, placeholder, label }: { value: string; onChange: (valeur: string) => void; placeholder: string; label: string }) {
   return (
-    <div className="relative w-full sm:max-w-sm">
+    <div className="relative flex h-full w-full items-center sm:max-w-sm">
       <Search aria-hidden className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-texte2" />
-      <Input type="search" aria-label={label} value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} className="pl-12" />
+      <Input type="search" aria-label={label} value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} className="h-12 pl-12 pr-4 text-[16px] leading-5 placeholder:text-[#64748B] placeholder:opacity-100 focus-visible:pl-12 focus-visible:pr-4" />
     </div>
   );
 }
@@ -58,7 +58,7 @@ export interface FiltreOption<T extends string> {
   compteur?: number | null;
 }
 
-/** Puces de filtre par statut, avec compteur (« En attente · 14 »). */
+/** Filtre déroulant au style des champs de recherche du hero, avec les compteurs disponibles. */
 export function FiltresStatut<T extends string>({
   options,
   valeur,
@@ -74,12 +74,21 @@ export function FiltresStatut<T extends string>({
   apres?: ReactNode;
 }) {
   return (
-    <div role="group" aria-label={label} className="hide-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0">
-      {options.map((option) => (
-        <Chip key={option.valeur} selected={valeur === option.valeur} onClick={() => onChange(option.valeur)}>
-          {typeof option.compteur === "number" ? `${option.label} · ${option.compteur}` : option.label}
-        </Chip>
-      ))}
+    <div className="flex flex-wrap items-end gap-2">
+      <div className="w-full rounded-control border border-filet bg-white sm:w-60">
+        <SearchField
+          label={label}
+          icon={ListFilter}
+          value={valeur}
+          onChange={(nextValue) => onChange(nextValue as T)}
+          placeholder="Choisir"
+          includePlaceholder={false}
+          options={options.map((option) => ({
+            value: option.valeur,
+            label: typeof option.compteur === "number" ? `${option.label} · ${option.compteur}` : option.label,
+          }))}
+        />
+      </div>
       {apres}
     </div>
   );

@@ -28,15 +28,14 @@ export function LocataireAuthLayout({ titre, sousTitre, retour = { to: "/", labe
           </Link>
         </header>
         <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center py-8">
-          <p className="text-overline font-semibold uppercase text-baobab">Espace locataire</p>
-          <h1 className="mt-2 font-display text-h2 font-bold text-encre lg:text-h1">{titre}</h1>
+          <h1 className="font-display text-h2 font-bold text-encre lg:text-h1">{titre}</h1>
           {sousTitre && <p className="mt-2 text-body-l text-texte2">{sousTitre}</p>}
           <div className="mt-8">{children}</div>
         </main>
       </div>
       <aside className="hidden flex-col justify-between border-l border-filet bg-surface p-12 lg:flex">
         <p className="max-w-sm font-display text-h2 font-bold text-encre">Votre bail, vos loyers et vos quittances au même endroit.</p>
-        <div className="mx-auto aspect-[3/4] w-full max-w-[280px] overflow-hidden rounded-t-full">
+        <div className="mx-auto aspect-[4/3] w-full max-w-[360px] overflow-hidden rounded-card">
           <PropertyIllustration kind="appartement" />
         </div>
         <p className="text-body-m text-texte2">Déclarez vos paiements et téléchargez vos quittances.</p>

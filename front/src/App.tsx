@@ -72,7 +72,6 @@ const LocataireProfil = React.lazy(() => import("./pages/locataire/Profil"));
 const PaiementsLocatairePage = React.lazy(() => import("./pages/locataire/PaiementsLocatairePage"));
 const ProprietaireLocatairePage = React.lazy(() => import("./pages/locataire/Proprietaire"));
 const HistoriqueLogement = React.lazy(() => import("./pages/locataire/HistoriqueLogement"));
-const DocumentsBien = React.lazy(() => import("./pages/locataire/DocumentsBien"));
 const OwnerForgotPassword = React.lazy(() => import("./pages/owner/ForgotPassword"));
 const OwnerResetPassword = React.lazy(() => import("./pages/owner/ResetPassword"));
 const AdminTransactions = React.lazy(() => import("./pages/admin/TransactionsAdmin"));
@@ -198,7 +197,7 @@ const App = () => (
                     <Route path="/owner/biens/:id" element={<BienDetail />} />
                     <Route path="/owner/biens/:id/paiements" element={<PaiementsPage />} />
                     <Route path="/owner/locataires" element={<LocatairesList />} />
-                    <Route path="/owner/locataires/ajouter" element={<AddLocataire />} />
+                    <Route path="/owner/locataires/ajouter" element={<><LocatairesList /><AddLocataire modal /></>} />
                     <Route path="/owner/locataires/:id/modifier" element={<AddLocataire />} />
                     <Route path="/owner/locataires/:id" element={<LocataireDetail />} />
                     <Route path="/owner/loyers-retard" element={<LoyersEnRetardPage />} />
@@ -225,7 +224,6 @@ const App = () => (
                     <Route path="/locataire/paiements" element={<PaiementsLocatairePage />} />
                     <Route path="/locataire/proprietaire" element={<ProprietaireLocatairePage />} />
                     <Route path="/locataire/historique" element={<HistoriqueLogement />} />
-                    <Route path="/locataire/documents" element={<DocumentsBien />} />
 
                     <Route path="/locataire/notifications" element={<LocataireNotificationsPage />} />
 

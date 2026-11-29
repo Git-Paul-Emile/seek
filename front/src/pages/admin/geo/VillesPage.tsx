@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Loader2, Pencil, Plus, Trash2 } from "lucide-react";
+import { Globe2, Loader2, MapPin, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useAllPaysAdmin, useAllRegionsAdmin, useAllVillesAdmin, useCreateVille, useUpdateVille, useDeleteVille } from "@/hooks/useGeo";
 import type { Pays, Ville } from "@/api/geo";
@@ -8,6 +8,7 @@ import ConfirmModal from "@/components/ui/ConfirmModal";
 import { FormField } from "@/components/ui/FormField";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/NativeSelect";
+import { SearchField } from "@/components/home/HomeSearchForm";
 import { SheetDialog } from "@/components/ui/SheetDialog";
 import { EnTeteAdmin, LigneChargement, LigneMessage, Tableau, Td, TeteTableau, Th, Tr } from "@/components/admin/table/Tableau";
 import { messageErreurApi } from "@/lib/erreurApi";
@@ -118,19 +119,29 @@ export default function VillesPage() {
         }
       />
 
-      <NativeSelect aria-label="Filtrer par pays" value={filtrePays} onChange={(event) => { setFiltrePays(event.target.value); setFiltreRegion(""); }} className="mb-4 w-full sm:w-64">
-        <option value="">Pays : tous</option>
-        {paysList.map((pays) => (
-          <option key={pays.id} value={pays.id}>
-            Pays : {pays.nom}
-          </option>
-        ))}
-      </NativeSelect>
-
-      <NativeSelect aria-label="Filtrer par région" value={filtreRegion} onChange={(event) => setFiltreRegion(event.target.value)} disabled={!filtrePays} className="mb-4 ml-0 w-full sm:ml-3 sm:w-64">
-        <option value="">{filtrePays ? "Régions : toutes" : "Région : choisissez un pays"}</option>
-        {regionsFiltre.map((region) => <option key={region.id} value={region.id}>{region.nom}</option>)}
-      </NativeSelect>
+      <div className="mb-4 flex flex-wrap gap-2">
+        <div className="w-full rounded-control border border-filet bg-white sm:w-60">
+          <SearchField
+            label="Pays"
+            icon={Globe2}
+            value={filtrePays}
+            onChange={(value) => { setFiltrePays(value); setFiltreRegion(""); }}
+            placeholder="Tous les pays"
+            options={paysList.map((pays) => ({ value: pays.id, label: pays.nom }))}
+          />
+        </div>
+        <div className="w-full rounded-control border border-filet bg-white sm:w-60">
+          <SearchField
+            label="Région"
+            icon={MapPin}
+            value={filtreRegion}
+            onChange={setFiltreRegion}
+            placeholder={filtrePays ? "Toutes les régions" : "Choisissez un pays"}
+            options={regionsFiltre.map((region) => ({ value: region.id, label: region.nom }))}
+            disabled={!filtrePays}
+          />
+        </div>
+      </div>
 
       <Tableau label="Villes et communes">
         <TeteTableau>

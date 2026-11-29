@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Bell, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { useLocataireAuth } from "@/context/LocataireAuthContext";
 import { useLocataireEcheancier, useLocataireHistorique } from "@/hooks/useLocataireEcheancier";
 import { useMessagesBailLocataire } from "@/hooks/useBail";
@@ -17,6 +17,7 @@ import { DerniersPaiements } from "@/components/locataire/accueil/DerniersPaieme
 import { MonBail } from "@/components/locataire/accueil/MonBail";
 import { InvitationsBail, MessagesProprietaire } from "@/components/locataire/accueil/AvisLocataire";
 import { ContratDialog, PreavisDialog, ResilierDialog, SupprimerCompteDialog } from "@/components/locataire/accueil/BailDialogs";
+import { LocataireNotificationMenu } from "@/components/locataire/LocataireNotificationMenu";
 import { trouverBailEnCours } from "@/components/locataire/bailEnCours";
 
 // Accueil locataire (charte, planche 34) : rassurant, le logement dans l'arche
@@ -28,21 +29,13 @@ type Fenetre = "paiement" | "contrat" | "preavis" | "resilier" | "supprimer" | n
 const TYPE_MESSAGE_ESPECES = "PAIEMENT_ESPECES";
 
 function EnTete({ prenom }: { prenom: string }) {
-  const { nbNonLues } = useLocataireNavigation();
   return (
     <header className="grid grid-cols-[1fr_auto] items-center gap-4">
       <div>
         <p className="text-body-l text-texte2">Bonjour,</p>
         <h1 className="font-display text-h1 font-bold text-encre">{prenom}</h1>
       </div>
-      <Link
-        to="/locataire/notifications"
-        aria-label={nbNonLues ? `Notifications, ${nbNonLues} non lues` : "Notifications"}
-        className="relative flex size-14 items-center justify-center rounded-full bg-white text-encre lg:hidden"
-      >
-        <Bell aria-hidden className="size-6" strokeWidth={1.75} />
-        {nbNonLues > 0 && <span aria-hidden className="absolute right-3 top-3 size-3 rounded-full bg-soleil" />}
-      </Link>
+      <LocataireNotificationMenu triggerClassName="size-14 bg-white shadow-sm" />
     </header>
   );
 }

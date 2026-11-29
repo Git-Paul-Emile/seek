@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Check, Copy, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
+import { Check, Copy, ListFilter, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useModelesAdmin, useCreateModele, useUpdateModele, useDeleteModele } from "@/hooks/useModeleContrat";
 import { paginationServeur } from "@/hooks/usePagination";
@@ -11,6 +11,7 @@ import { FieldError } from "@/components/ui/FieldError";
 import { FormField } from "@/components/ui/FormField";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/NativeSelect";
+import { SearchField } from "@/components/home/HomeSearchForm";
 import Pagination from "@/components/ui/Pagination";
 import { SheetDialog } from "@/components/ui/SheetDialog";
 import { Switch } from "@/components/ui/Switch";
@@ -212,22 +213,16 @@ export default function ModelesContratPage() {
         }
       />
 
-      <NativeSelect
-        aria-label="Filtrer par type de bail"
-        value={typeBail}
-        onChange={(event) => {
-          setTypeBail(event.target.value);
-          setPage(1);
-        }}
-        className="w-full sm:w-64"
-      >
-        <option value="">Type : tous</option>
-        {TYPES_BAIL.map((type) => (
-          <option key={type} value={type}>
-            Type : {type}
-          </option>
-        ))}
-      </NativeSelect>
+      <div className="mb-4 w-full rounded-control border border-filet bg-white sm:w-60">
+        <SearchField
+          label="Type de bail"
+          icon={ListFilter}
+          value={typeBail}
+          onChange={(value) => { setTypeBail(value); setPage(1); }}
+          placeholder="Tous les types"
+          options={TYPES_BAIL.map((type) => ({ value: type, label: type }))}
+        />
+      </div>
 
       <Tableau label="Modèles de contrat">
         <TeteTableau>

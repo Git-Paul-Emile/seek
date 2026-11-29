@@ -23,7 +23,7 @@ const TestimonialsSection = () => {
   if (isLoading) return null;
 
   return (
-    <section className="pb-12 lg:pb-20" aria-labelledby="temoignages-titre">
+    <section className="pb-16 lg:pb-24" aria-labelledby="temoignages-titre">
       <div className="container">
         <h2 id="temoignages-titre" className="text-h2 font-bold text-encre lg:text-[40px] lg:leading-[44px]">
           Ils ont trouvé leur chez-eux

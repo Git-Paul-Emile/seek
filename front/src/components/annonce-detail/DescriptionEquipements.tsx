@@ -52,7 +52,7 @@ export function DescriptionEquipements({ bien }: { bien: Bien }) {
               const Icon = iconeEquipement(nom);
               return (
                 <li key={nom} className="flex items-center gap-3 text-body-l text-encre">
-                  <Icon aria-hidden className="size-6 shrink-0 text-encre" strokeWidth={1.5} />
+                  <Icon aria-hidden className="size-5 shrink-0 text-encre" strokeWidth={1.5} />
                   {nom}
                 </li>
               );
@@ -66,7 +66,7 @@ export function DescriptionEquipements({ bien }: { bien: Bien }) {
                   const Icon = iconeEquipement(nom);
                   return (
                     <li key={nom} className="flex items-center gap-3 text-body-l text-encre">
-                      <Icon aria-hidden className="size-6 shrink-0 text-encre" strokeWidth={1.5} />
+                    <Icon aria-hidden className="size-5 shrink-0 text-encre" strokeWidth={1.5} />
                       {nom}
                     </li>
                   );
@@ -75,9 +75,14 @@ export function DescriptionEquipements({ bien }: { bien: Bien }) {
             </>
           )}
           {(total > APERCU_EQUIPEMENTS || meubles.length > 0) && (
-            <Button variant="outline" className="mt-6 w-full" onClick={() => setToutVoir((v) => !v)} aria-expanded={toutVoir}>
+            <button
+              type="button"
+              className="mt-4 block text-left text-caption font-semibold text-baobab hover:underline"
+              onClick={() => setToutVoir((v) => !v)}
+              aria-expanded={toutVoir}
+            >
               {toutVoir ? "Afficher moins" : `Voir les ${total} équipements${meubles.length ? " et meubles" : ""}`}
-            </Button>
+            </button>
           )}
         </section>
       )}

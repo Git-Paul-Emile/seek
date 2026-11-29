@@ -8,6 +8,7 @@ interface ComparisonContextValue {
   items: Bien[];
   isSelected: (id: string) => boolean;
   toggle: (bien: Bien) => void;
+  replace: (biens: Bien[]) => void;
   remove: (id: string) => void;
   clear: () => void;
   isFull: boolean;
@@ -44,10 +45,18 @@ export function ComparisonProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const clear = useCallback(() => setItems([]), []);
+  const replace = useCallback((biens: Bien[]) => {
+    const selection = biens.slice(0, MAX_ITEMS);
+    if (selection.some((bien) => bien.typeLogementId !== selection[0]?.typeLogementId)) {
+      toast.error("Vous ne pouvez comparer que des biens du même type.");
+      return;
+    }
+    setItems(selection);
+  }, []);
 
   return (
     <ComparisonContext.Provider
-      value={{ items, isSelected, toggle, remove, clear, isFull: items.length >= MAX_ITEMS }}
+      value={{ items, isSelected, toggle, replace, remove, clear, isFull: items.length >= MAX_ITEMS }}
     >
       {children}
     </ComparisonContext.Provider>

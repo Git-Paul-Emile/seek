@@ -1,36 +1,24 @@
 import { Link, NavLink, useLocation } from "react-router-dom";
-import { Bell, UserRound } from "lucide-react";
+import { UserRound } from "lucide-react";
 import { Logo } from "@/components/brand/Logo";
 import { BottomNav, type BottomNavItem } from "@/components/ui/BottomNav";
 import { cn } from "@/lib/utils";
 import { SOUS_PAGES_LOGEMENT, useLocataireNavigation } from "./useLocataireNavigation";
+import { LocataireNotificationMenu } from "./LocataireNotificationMenu";
 
 // Navigation mobile de l'espace locataire (charte, planche 34) : en-tête blanc et
-// cinq onglets Accueil / Paiements / Documents / Logement / Profil.
+// onglets Accueil / Paiements / États des lieux / Profil.
 
-const ONGLETS_MOBILES = ["/locataire/dashboard", "/locataire/paiements", "/locataire/documents", "/locataire/etats-des-lieux"];
-const MAX_BADGE = 9;
+const ONGLETS_MOBILES = ["/locataire/dashboard", "/locataire/paiements", "/locataire/etats-des-lieux"];
 
 /** En-tête mobile des pages internes. L'accueil a son propre en-tête « Bonjour ». */
 export function LocataireMobileHeader() {
-  const { nbNonLues } = useLocataireNavigation();
   return (
     <header className="fixed inset-x-0 top-0 z-40 flex h-14 items-center justify-between border-b border-filet bg-white px-4 lg:hidden">
       <Link to="/locataire/dashboard" aria-label="Accueil de mon espace">
         <Logo height={24} />
       </Link>
-      <Link
-        to="/locataire/notifications"
-        aria-label={nbNonLues ? `Notifications, ${nbNonLues} non lues` : "Notifications"}
-        className="relative flex size-11 items-center justify-center rounded-full text-encre hover:bg-surface"
-      >
-        <Bell aria-hidden className="size-6" strokeWidth={1.75} />
-        {nbNonLues ? (
-          <span className="absolute right-1 top-1 flex min-w-5 items-center justify-center rounded-full bg-soleil px-1 text-caption font-bold text-encre">
-            {nbNonLues > MAX_BADGE ? `${MAX_BADGE}+` : nbNonLues}
-          </span>
-        ) : null}
-      </Link>
+      <LocataireNotificationMenu />
     </header>
   );
 }

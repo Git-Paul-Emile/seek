@@ -28,8 +28,7 @@ export function OwnerAuthLayout({ titre, sousTitre, retour = { to: "/proprietair
           </Link>
         </header>
         <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center py-8">
-          <p className="text-overline font-semibold uppercase text-baobab">Espace propriétaire</p>
-          <h1 className="mt-2 font-display text-h2 font-bold text-encre lg:text-h1">{titre}</h1>
+          <h1 className="font-display text-h2 font-bold text-encre lg:text-h1">{titre}</h1>
           {sousTitre && <p className="mt-2 text-body-l text-texte2">{sousTitre}</p>}
           <div className="mt-8">{children}</div>
         </main>
@@ -39,7 +38,7 @@ export function OwnerAuthLayout({ titre, sousTitre, retour = { to: "/proprietair
           Vos biens, vos locataires et vos loyers au même endroit.
         </p>
         <div className="mx-auto w-full max-w-sm">
-          <DakarSkyline variant="portrait" />
+          <DakarSkyline variant="portrait-auth" />
         </div>
         <p className="text-body-m text-white/75">Annonces relues avant publication, baux et quittances, paiements Mobile Money.</p>
       </aside>

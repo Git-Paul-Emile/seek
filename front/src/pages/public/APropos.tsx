@@ -49,8 +49,7 @@ export default function APropos() {
       <section className="bg-baobab text-white" aria-labelledby="apropos-titre">
         <div className="container grid gap-8 py-12 lg:grid-cols-[1.5fr_1fr] lg:items-center lg:py-20">
           <div>
-            <p className="text-overline font-bold uppercase text-soleil">À propos</p>
-            <h1 id="apropos-titre" className="mt-3 text-display-m font-bold lg:text-display">
+            <h1 id="apropos-titre" className="text-display-m font-bold lg:text-display">
               L'immobilier au Sénégal, simplement.
             </h1>
             <p className="mt-4 max-w-xl text-body-l text-white/90">

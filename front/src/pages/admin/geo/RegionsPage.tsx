@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Loader2, Pencil, Plus, Trash2 } from "lucide-react";
+import { Globe2, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useAllPaysAdmin, useAllRegionsAdmin, useCreateRegion, useUpdateRegion, useDeleteRegion } from "@/hooks/useGeo";
 import type { Pays, Region } from "@/api/geo";
@@ -8,6 +8,7 @@ import ConfirmModal from "@/components/ui/ConfirmModal";
 import { FormField } from "@/components/ui/FormField";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/NativeSelect";
+import { SearchField } from "@/components/home/HomeSearchForm";
 import { SheetDialog } from "@/components/ui/SheetDialog";
 import { EnTeteAdmin, LigneChargement, LigneMessage, Tableau, Td, TeteTableau, Th, Tr } from "@/components/admin/table/Tableau";
 import { messageErreurApi } from "@/lib/erreurApi";
@@ -90,10 +91,16 @@ export default function RegionsPage() {
       <EnTeteAdmin titre="Régions" description="Les régions administratives entre les pays et les villes / communes." actions={
         <Button onClick={() => setFormulaire({})}><Plus aria-hidden />Ajouter une région</Button>
       } />
-      <NativeSelect aria-label="Filtrer par pays" value={filtrePays} onChange={(event) => setFiltrePays(event.target.value)} className="mb-4 w-full sm:w-64">
-        <option value="">Pays : tous</option>
-        {paysList.map((pays) => <option key={pays.id} value={pays.id}>Pays : {pays.nom}</option>)}
-      </NativeSelect>
+      <div className="mb-4 w-full rounded-control border border-filet bg-white sm:w-60">
+        <SearchField
+          label="Pays"
+          icon={Globe2}
+          value={filtrePays}
+          onChange={setFiltrePays}
+          placeholder="Tous les pays"
+          options={paysList.map((pays) => ({ value: pays.id, label: pays.nom }))}
+        />
+      </div>
       <Tableau label="Régions">
         <TeteTableau><Th>Région</Th><Th>Pays</Th><Th alignement="droite">Villes / communes</Th><Th alignement="droite"><span className="sr-only">Actions</span></Th></TeteTableau>
         <tbody>

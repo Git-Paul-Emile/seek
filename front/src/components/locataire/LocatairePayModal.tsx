@@ -1,41 +1,29 @@
 import { useState, type FormEvent } from "react";
-import { Banknote, Info, Landmark, Loader2, Minus, Plus, ReceiptText, Smartphone, type LucideIcon } from "lucide-react";
+import { Banknote, Check, Info, Loader2, Minus, Plus, ReceiptText, Smartphone, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import type { Echeance } from "@/api/bail";
-import { usePayerEcheancesLocataire } from "@/hooks/useLocataireEcheancier";
+import { useLocataireAuth } from "@/context/LocataireAuthContext";
+import { useInitierPaiementMobileMoney, usePayerEcheancesLocataire } from "@/hooks/useLocataireEcheancier";
 import { useProprietaireLocataire } from "@/hooks/useProprietaireLocataire";
 import { SheetDialog } from "@/components/ui/SheetDialog";
 import { FormField } from "@/components/ui/FormField";
-import { NativeSelect } from "@/components/ui/NativeSelect";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { formatFcfa } from "@/lib/fcfa";
 import { cn } from "@/lib/utils";
 import { echeancesARegler, jourMois, libelleMois } from "./paiementStatut";
 
-// Confirmer un paiement (charte, planche 34) : le locataire déclare son règlement,
-// le propriétaire le valide, puis la quittance devient disponible.
+// Confirmer un paiement (charte, planche 34) : règlement en ligne SASPay ou déclaration en espèces.
 
-type Methode = "mobile" | "especes" | "virement";
+type Methode = "saspay" | "especes";
 
 const METHODES: { value: Methode; label: string; description: string; icon: LucideIcon }[] = [
-  { value: "mobile", label: "Mobile money", description: "Transfert depuis votre téléphone", icon: Smartphone },
+  { value: "saspay", label: "Payer en ligne", description: "Mobile Money sécurisé via SASPay", icon: Smartphone },
   { value: "especes", label: "Espèces", description: "Remis en main propre", icon: Banknote },
-  { value: "virement", label: "Virement bancaire", description: "Vers le compte du propriétaire", icon: Landmark },
 ];
 
-const OPERATEURS = ["Wave", "Orange Money", "Autre opérateur"];
-const MODE_MOBILE_GENERIQUE = "Mobile money";
-// Le back limite un règlement groupé à 36 échéances.
 const MAX_MOIS = 36;
-
 const aujourdhuiIso = () => new Date().toISOString().split("T")[0];
-
-const modePaiementPour = (methode: Methode, operateur: string) => {
-  if (methode === "especes") return "Espèces";
-  if (methode === "virement") return "Virement bancaire";
-  return operateur === "Autre opérateur" ? MODE_MOBILE_GENERIQUE : operateur;
-};
 
 interface LocatairePayModalProps {
   echeancier: Echeance[];
@@ -46,19 +34,20 @@ export default function LocatairePayModal({ echeancier, onClose }: LocatairePayM
   const aRegler = echeancesARegler(echeancier);
   const maxMois = Math.min(aRegler.length, MAX_MOIS);
 
+  const [methode, setMethode] = useState<Methode>("saspay");
   const [nombreMois, setNombreMois] = useState(1);
-  const [methode, setMethode] = useState<Methode>("mobile");
-  const [operateur, setOperateur] = useState(OPERATEURS[0]);
   const [datePaiement, setDatePaiement] = useState(aujourdhuiIso());
-  const [reference, setReference] = useState("");
   const [erreurDate, setErreurDate] = useState<string>();
 
-  const { mutate, isPending } = usePayerEcheancesLocataire();
+  const payerMobileMoney = useInitierPaiementMobileMoney();
+  const { mutate: declarerEspeces, isPending: envoiEspeces } = usePayerEcheancesLocataire();
   const { data: proprietaireData } = useProprietaireLocataire();
+  const { locataire } = useLocataireAuth();
 
   if (aRegler.length === 0) return null;
 
-  const concernees = aRegler.slice(0, nombreMois);
+  const isSaspay = methode === "saspay";
+  const concernees = aRegler.slice(0, isSaspay ? 1 : nombreMois);
   const total = concernees.reduce((somme, echeance) => somme + echeance.montant, 0);
   const premiere = concernees[0];
   const derniere = concernees[concernees.length - 1];
@@ -72,36 +61,50 @@ export default function LocatairePayModal({ echeancier, onClose }: LocatairePayM
     : "Votre propriétaire";
 
   const validerDate = () => {
-    if (!datePaiement) return "Indiquez la date à laquelle vous avez payé.";
-    if (datePaiement > aujourdhuiIso()) return "La date de paiement ne peut pas être dans le futur.";
+    if (!datePaiement) return "Indiquez la date à laquelle vous avez remis les espèces.";
+    if (datePaiement > aujourdhuiIso()) return "La date ne peut pas être dans le futur.";
     return undefined;
   };
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
+
+    if (isSaspay) {
+      payerMobileMoney.mutate(
+        { echeanceId: premiere.id },
+        {
+          onSuccess: (resultat) => window.location.assign(resultat.checkoutUrl),
+          onError: () => toast.error("La session de paiement n'a pas pu être créée. Réessayez."),
+        },
+      );
+      return;
+    }
+
     const erreur = validerDate();
     setErreurDate(erreur);
     if (erreur) return;
-    mutate(
+
+    declarerEspeces(
       {
         nombreMois,
         datePaiement,
-        modePaiement: modePaiementPour(methode, operateur),
-        reference: methode === "especes" ? undefined : reference.trim() || undefined,
+        modePaiement: "Espèces",
       },
       {
         onSuccess: (res) => {
           toast.success(
             res.paye > 1
-              ? `${res.paye} loyers déclarés. ${proprietaire} doit maintenant confirmer.`
-              : `Paiement déclaré. ${proprietaire} doit maintenant confirmer.`,
+              ? `${res.paye} loyers déclarés en espèces. ${proprietaire} doit maintenant confirmer.`
+              : `Paiement en espèces déclaré. ${proprietaire} doit maintenant confirmer.`,
           );
           onClose();
         },
-        onError: () => toast.error("La confirmation n'a pas pu être envoyée. Réessayez dans un instant."),
+        onError: () => toast.error("La déclaration n'a pas pu être envoyée. Réessayez dans un instant."),
       },
     );
   };
+
+  const enCours = isSaspay ? payerMobileMoney.isPending : envoiEspeces;
 
   return (
     <SheetDialog open onOpenChange={(open) => !open && onClose()} title="Confirmer un paiement">
@@ -111,7 +114,7 @@ export default function LocatairePayModal({ echeancier, onClose }: LocatairePayM
             <ReceiptText aria-hidden className="size-6" strokeWidth={1.75} />
           </span>
           <div className="min-w-0">
-            <p className="text-body-m text-texte2">{titreLoyer}</p>
+            <p className="text-body-m text-texte2">{titloyerOuUnique(titreLoyer, isSaspay, premiere)}</p>
             <p className="font-display text-h2 font-bold text-encre">{formatFcfa(total)}</p>
             <p className="text-body-m text-texte2">
               Échéance : {jourMois(premiere.dateEcheance)}
@@ -120,44 +123,8 @@ export default function LocatairePayModal({ echeancier, onClose }: LocatairePayM
           </div>
         </div>
 
-        {maxMois > 1 && (
-          <div className="grid grid-cols-[1fr_auto] items-center gap-4">
-            <div>
-              <p className="text-body-m font-semibold text-encre">Nombre de mois réglés</p>
-              <p className="text-caption text-texte2">
-                {aRegler.length} loyer{aRegler.length > 1 ? "s" : ""} à régler, du plus ancien au plus récent
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="icon-sm"
-                aria-label="Un mois de moins"
-                disabled={nombreMois <= 1}
-                onClick={() => setNombreMois((n) => n - 1)}
-              >
-                <Minus aria-hidden />
-              </Button>
-              <output aria-live="polite" className="w-8 text-center text-title font-bold text-encre">
-                {nombreMois}
-              </output>
-              <Button
-                type="button"
-                variant="outline"
-                size="icon-sm"
-                aria-label="Un mois de plus"
-                disabled={nombreMois >= maxMois}
-                onClick={() => setNombreMois((n) => n + 1)}
-              >
-                <Plus aria-hidden />
-              </Button>
-            </div>
-          </div>
-        )}
-
         <fieldset>
-          <legend className="mb-3 text-body-m font-semibold text-encre">Comment avez-vous payé ?</legend>
+          <legend className="mb-3 text-body-m font-semibold text-encre">Mode de règlement</legend>
           <div className="space-y-3">
             {METHODES.map(({ value, label, description, icon: Icon }) => {
               const choisi = methode === value;
@@ -188,59 +155,93 @@ export default function LocatairePayModal({ echeancier, onClose }: LocatairePayM
           </div>
         </fieldset>
 
-        <div className={cn("grid gap-4", methode === "mobile" && "grid-cols-2")}>
-          {methode === "mobile" && (
-            <FormField label="Opérateur">
-              <NativeSelect value={operateur} onChange={(event) => setOperateur(event.target.value)}>
-                {OPERATEURS.map((nom) => (
-                  <option key={nom} value={nom}>
-                    {nom}
-                  </option>
-                ))}
-              </NativeSelect>
-            </FormField>
-          )}
-          <FormField label="Date" error={erreurDate}>
-            <Input
-              type="date"
-              value={datePaiement}
-              max={aujourdhuiIso()}
-              onChange={(event) => setDatePaiement(event.target.value)}
-              onBlur={() => setErreurDate(validerDate())}
-            />
-          </FormField>
-        </div>
+        {isSaspay ? (
+          <>
+            <div className="rounded-card bg-surface p-4 text-body-m text-texte2">
+              Le paiement sécurisé SASPay vous proposera les opérateurs Mobile Money disponibles pour votre pays (Wave, Orange Money).
+              {" Les frais éventuels seront affichés avant la validation."}
+            </div>
 
-        {methode !== "especes" && (
-          <FormField
-            label="Référence de la transaction"
-            hint="(facultatif)"
-            help={
-              methode === "mobile"
-                ? "Elle figure dans le SMS de confirmation de votre opérateur."
-                : "Elle figure sur l'avis de virement de votre banque."
-            }
-          >
-            <Input
-              value={reference}
-              onChange={(event) => setReference(event.target.value.toUpperCase())}
-              autoComplete="off"
-              spellCheck={false}
-              className="font-mono tracking-wide"
-            />
-          </FormField>
+            {!locataire?.email && (
+              <p role="status" className="rounded-control bg-soleil-100 p-3 text-body-m text-encre">
+                Demandez à votre propriétaire d'ajouter votre adresse e-mail au compte avant de pouvoir payer en ligne.
+              </p>
+            )}
+          </>
+        ) : (
+          <>
+            {maxMois > 1 && (
+              <div className="grid grid-cols-[1fr_auto] items-center gap-4">
+                <div>
+                  <p className="text-body-m font-semibold text-encre">Nombre de mois réglés</p>
+                  <p className="text-caption text-texte2">
+                    {aRegler.length} loyer{aRegler.length > 1 ? "s" : ""} à régler, du plus ancien au plus récent
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon-sm"
+                    aria-label="Un mois de moins"
+                    disabled={nombreMois <= 1}
+                    onClick={() => setNombreMois((n) => n - 1)}
+                  >
+                    <Minus aria-hidden />
+                  </Button>
+                  <output aria-live="polite" className="w-8 text-center text-title font-bold text-encre">
+                    {nombreMois}
+                  </output>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon-sm"
+                    aria-label="Un mois de plus"
+                    disabled={nombreMois >= maxMois}
+                    onClick={() => setNombreMois((n) => n + 1)}
+                  >
+                    <Plus aria-hidden />
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            <FormField label="Date de remise des espèces" error={erreurDate}>
+              <Input
+                type="date"
+                value={datePaiement}
+                max={aujourdhuiIso()}
+                onChange={(event) => setDatePaiement(event.target.value)}
+                onBlur={() => setErreurDate(validerDate())}
+              />
+            </FormField>
+
+            <div className="flex items-start gap-3 rounded-card bg-soleil-100 p-4 text-body-m text-encre">
+              <Info aria-hidden className="mt-0.5 size-5 shrink-0" strokeWidth={1.75} />
+              <p>{proprietaire} recevra votre déclaration. Votre quittance sera disponible dès sa confirmation de réception.</p>
+            </div>
+          </>
         )}
 
-        <div className="flex items-start gap-3 rounded-card bg-soleil-100 p-4 text-body-m text-encre">
-          <Info aria-hidden className="mt-0.5 size-5 shrink-0" strokeWidth={1.75} />
-          <p>{proprietaire} reçoit votre demande. Votre quittance sera disponible dans Paiements dès sa confirmation.</p>
-        </div>
-
-        <Button type="submit" size="lg" className="w-full" disabled={isPending}>
-          {isPending && <Loader2 aria-hidden className="animate-spin" />}
-          {isPending ? "Envoi en cours…" : "Envoyer la confirmation"}
+        <Button
+          type="submit"
+          size="lg"
+          className="w-full"
+          disabled={enCours || (isSaspay && !locataire?.email)}
+        >
+          {enCours && <Loader2 aria-hidden className="animate-spin" />}
+          {isSaspay
+            ? enCours ? "Redirection vers SASPay…" : "Payer avec SASPay"
+            : enCours ? "Envoi en cours…" : "Envoyer la confirmation"}
         </Button>
       </form>
     </SheetDialog>
   );
+}
+
+function titloyerOuUnique(titre: string, isSaspay: boolean, premiere: Echeance) {
+  if (isSaspay) {
+    return `Loyer de ${libelleMois(premiere.dateEcheance).toLowerCase()}`;
+  }
+  return titre;
 }

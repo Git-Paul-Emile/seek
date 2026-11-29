@@ -7,6 +7,7 @@ import { KpiCard } from "@/components/owner/dashboard/KpiCard";
 import { EncaissementsChart } from "@/components/owner/dashboard/EncaissementsChart";
 import { SuiviLoyers } from "@/components/owner/dashboard/SuiviLoyers";
 import { AlerteRetards, BandeauMobile } from "@/components/owner/dashboard/BandeauMobile";
+import { OwnerNotificationMenu } from "@/components/owner/OwnerNotificationMenu";
 import { ApercuBiensTable, ListeAFaire, RepartitionBiens } from "@/components/owner/dashboard/BlocsBiens";
 import { useTableauDeBordProprietaire } from "@/components/owner/dashboard/useTableauDeBordProprietaire";
 import { formatFcfa, formatMontant, NO_BREAK_SPACE } from "@/lib/fcfa";
@@ -161,6 +162,7 @@ function VueDesktop({ d, prenom }: { d: Donnees; prenom: string }) {
           <h1 className="font-display text-h1 font-bold text-encre">Bonjour {prenom}</h1>
         </div>
         <div className="flex gap-3">
+          <OwnerNotificationMenu />
           <Button asChild variant="outline">
             <Link to="/owner/locataires/ajouter">
               <UserPlus aria-hidden />

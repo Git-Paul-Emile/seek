@@ -69,6 +69,7 @@ export default function SignalementModal({ bien, onClose }: SignalementModalProp
       onOpenChange={(open) => !open && onClose()}
       title="Signaler l'annonce"
       description={`${bien.titre ?? "Cette annonce"}. Votre signalement est examiné par notre équipe.`}
+      className="hide-scrollbar"
     >
       <form noValidate onSubmit={envoyer} className="space-y-5">
         <fieldset>
@@ -81,7 +82,7 @@ export default function SignalementModal({ bien, onClose }: SignalementModalProp
                   key={option.value}
                   className={cn(
                     "flex cursor-pointer items-start gap-3 rounded-card border p-4 transition-colors duration-hover",
-                    choisi ? "border-2 border-baobab bg-baobab-100 p-[15px]" : "border-filet hover:bg-surface",
+                    choisi ? "border-transparent bg-white" : "border-filet hover:bg-surface",
                   )}
                 >
                   <input
@@ -124,7 +125,7 @@ export default function SignalementModal({ bien, onClose }: SignalementModalProp
             Annuler
           </Button>
           <Button type="submit" disabled={mutation.isPending}>
-            {mutation.isPending && <Loader2 aria-hidden className="animate-spin" />}
+            {mutation.isPending && <Loader2 aria-hidden className="!size-4 animate-spin" />}
             {mutation.isPending ? "Envoi en cours…" : "Envoyer"}
           </Button>
         </div>

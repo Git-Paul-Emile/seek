@@ -32,7 +32,12 @@ export interface NotificationsData {
   unreadCount: number;
 }
 
-export type AdminNotifType = "ANNONCE_EN_ATTENTE" | "VERIFICATION_EN_ATTENTE" | "SIGNALEMENT_ACTIF";
+export type AdminNotifType =
+  | "ANNONCE_EN_ATTENTE"
+  | "VERIFICATION_EN_ATTENTE"
+  | "SIGNALEMENT_ACTIF"
+  | "TEMOIGNAGE_EN_ATTENTE"
+  | "FEEDBACK_NON_LU";
 
 export interface AdminNotifItem {
   id: string;

@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PhoneInput } from "@/components/ui/PhoneInput";
 import { FormField } from "@/components/ui/FormField";
+import { SheetDialog } from "@/components/ui/SheetDialog";
 import { Switch } from "@/components/ui/Switch";
 import { Compteur } from "@/components/owner/annonce/ChampsAnnonce";
 import { EmptyState } from "@/components/brand/EmptyState";
@@ -37,7 +38,7 @@ const valider = (f: Formulaire): Record<string, string> => {
   return erreurs;
 };
 
-export default function AddLocataire() {
+export default function AddLocataire({ modal = false }: { modal?: boolean }) {
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
   const enModification = Boolean(id);
@@ -91,7 +92,7 @@ export default function AddLocataire() {
     try {
       await creation.mutateAsync(payload);
       toast.success(`Fiche de ${payload.prenom} créée. Il recevra son lien d'activation quand vous l'associerez à un bien.`);
-      navigate("/owner/locataires");
+      navigate("/owner/locataires", { replace: modal });
     } catch {
       toast.error("La fiche n'a pas pu être créée. Vérifiez que ce numéro n'est pas déjà utilisé.");
     }
@@ -120,21 +121,8 @@ export default function AddLocataire() {
     );
   }
 
-  return (
-    <div className="mx-auto max-w-2xl space-y-6">
-      <header>
-        <Link to="/owner/locataires" className="text-body-m font-semibold text-baobab hover:underline">
-          Locataires
-        </Link>
-        <h1 className="mt-1 font-display text-h2 font-bold text-encre lg:text-h1">
-          {enModification ? "Modifier la fiche" : "Inviter un locataire"}
-        </h1>
-        <p className="mt-1 text-body-l text-texte2">
-          Il recevra son lien d'activation quand vous l'associerez à un bien, puis complétera sa pièce d'identité et ses coordonnées.
-        </p>
-      </header>
-
-      <form onSubmit={envoyer} noValidate className="space-y-5 rounded-card border border-filet bg-white p-5 lg:p-8">
+  const formulaire = (
+      <form onSubmit={envoyer} noValidate className={modal ? "space-y-5" : "space-y-5 rounded-card border border-filet bg-white p-5 lg:p-8"}>
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
           <FormField label="Prénom" error={erreurs.prenom}>
             <Input value={form.prenom} autoComplete="off" onChange={(e) => maj({ prenom: e.target.value })} />
@@ -164,15 +152,45 @@ export default function AddLocataire() {
             className="flex min-h-[64px] w-full justify-between border-t border-filet"
           />
         </div>
-        <div className="flex gap-3 pt-2">
-          <Button asChild variant="outline" className="w-[38%] sm:w-auto">
-            <Link to={id ? `/owner/locataires/${id}` : "/owner/locataires"}>Annuler</Link>
+        <div className={modal ? "grid gap-3 pt-2 sm:grid-cols-2" : "flex gap-3 pt-2"}>
+          <Button asChild variant="outline" className={modal ? undefined : "w-[38%] sm:w-auto"}>
+            <Link to={id ? `/owner/locataires/${id}` : "/owner/locataires"} replace={modal}>Annuler</Link>
           </Button>
-          <Button type="submit" disabled={enCours} className="flex-1 sm:flex-none">
+          <Button type="submit" disabled={enCours} className={modal ? undefined : "flex-1 sm:flex-none"}>
             {enModification ? (enCours ? "Enregistrement…" : "Enregistrer") : enCours ? "Création…" : "Créer la fiche"}
           </Button>
         </div>
       </form>
+  );
+
+  if (modal) {
+    return (
+      <SheetDialog
+        open
+        onOpenChange={(open) => !open && navigate("/owner/locataires", { replace: true })}
+        title="Inviter un locataire"
+        description="Saisissez ses coordonnées. Vous pourrez l'associer à un bien ensuite."
+        className="sm:max-w-xl"
+      >
+        {formulaire}
+      </SheetDialog>
+    );
+  }
+
+  return (
+    <div className="mx-auto max-w-2xl space-y-6">
+      <header>
+        <Link to="/owner/locataires" className="text-body-m font-semibold text-baobab hover:underline">
+          Locataires
+        </Link>
+        <h1 className="mt-1 font-display text-h2 font-bold text-encre lg:text-h1">
+          {enModification ? "Modifier la fiche" : "Inviter un locataire"}
+        </h1>
+        <p className="mt-1 text-body-l text-texte2">
+          Il recevra son lien d'activation quand vous l'associerez à un bien, puis complétera sa fiche.
+        </p>
+      </header>
+      {formulaire}
     </div>
   );
 }

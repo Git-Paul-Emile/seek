@@ -12,7 +12,7 @@ import { formatMontant } from "@/lib/fcfa";
 import { cn } from "@/lib/utils";
 
 // Tiroir « Tous les filtres » (planche « Alertes et fenêtres ») : tiroir du bas sur mobile,
-// panneau latéral sur desktop, rayon 28 px, bouton « Voir N annonces ».
+// panneau latéral sans arrondi sur desktop, bouton « Voir N annonces ».
 
 const CHAMBRES = ["1", "2", "3", "4", "5"];
 const OPTIONS: { key: FlagKey; label: string }[] = [
@@ -62,7 +62,7 @@ export function FiltersSheet({ open, onOpenChange, current, onApply }: FiltersSh
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-[60] bg-encre/50 data-[state=open]:animate-overlay-in" />
-        <Dialog.Content className="fixed inset-x-0 bottom-0 z-[61] flex max-h-[92dvh] flex-col rounded-t-sheet bg-white focus:outline-none lg:inset-y-0 lg:left-auto lg:right-0 lg:max-h-none lg:w-[440px] lg:rounded-l-sheet lg:rounded-tr-none">
+        <Dialog.Content className="modal-no-scrollbars fixed inset-x-0 bottom-0 z-[61] flex max-h-[92dvh] flex-col rounded-t-sheet bg-white focus:outline-none lg:inset-y-0 lg:left-auto lg:right-0 lg:max-h-none lg:w-[440px] lg:rounded-none">
           <div aria-hidden className="mx-auto mt-3 h-1 w-10 rounded-full bg-filet lg:hidden" />
           <div className="grid grid-cols-[1fr_auto] items-center gap-2 px-6 pb-2 pt-4">
             <Dialog.Title className="text-h3 font-bold text-encre">Filtres</Dialog.Title>

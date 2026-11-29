@@ -34,7 +34,13 @@ export interface BailResume {
   dateFinBail?: string | null;
   montantLoyer: number;
   bienId: string;
-  bien: { id: string; titre?: string | null; ville?: string | null; quartier?: string | null };
+  bien: {
+    id: string;
+    titre?: string | null;
+    ville?: string | null;
+    quartier?: string | null;
+    photos?: string[];
+  };
   locataireId: string;
   typeBail?: string | null;
   contrat?: { id: string; statut: string } | null;

@@ -118,7 +118,7 @@ export const findById = async (id: string, proprietaireId?: string) => {
         where: proprietaireId ? { proprietaireId } : undefined,
         include: {
           bien: {
-            select: { id: true, titre: true, ville: true, quartier: true, actif: true },
+            select: { id: true, titre: true, ville: true, quartier: true, actif: true, photos: true },
           },
           contrat: {
             select: { id: true, statut: true },

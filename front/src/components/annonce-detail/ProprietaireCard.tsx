@@ -1,6 +1,5 @@
-import { Flag } from "lucide-react";
+import { BadgeCheck, Flag } from "lucide-react";
 import type { Bien } from "@/api/bien";
-import { StatusBadge } from "@/components/ui/StatusBadge";
 import { referenceBien } from "@/lib/referenceBien";
 
 // Carte du propriétaire (maquette « Fiche annonce ») : initiales, identité vérifiée,
@@ -38,17 +37,18 @@ export function ProprietaireCard({ bien, onSignaler }: { bien: Bien; onSignaler:
               {proprietaire.prenom} {proprietaire.nom}
             </p>
             {proprietaire.statutVerification === "VERIFIED" && (
-              <StatusBadge tone="positif" className="mt-1">
+              <span className="mt-1 inline-flex items-center gap-1.5 text-body-m font-semibold text-baobab">
+                <BadgeCheck aria-hidden className="size-4" />
                 Identité vérifiée
-              </StatusBadge>
+              </span>
             )}
             {details.length > 0 && <p className="mt-1 text-body-m text-texte2">{details.join(" · ")}</p>}
           </div>
         </section>
       )}
       <div className="flex items-center justify-between gap-4">
-        <button type="button" onClick={onSignaler} className="inline-flex items-center gap-2 text-body-l font-medium text-encre underline underline-offset-4 hover:text-baobab">
-          <Flag aria-hidden className="size-5" />
+        <button type="button" onClick={onSignaler} className="inline-flex items-center gap-2 text-body-l font-medium text-destructive underline underline-offset-4 hover:opacity-80">
+          <Flag aria-hidden className="size-4" />
           Signaler l'annonce
         </button>
         <p className="font-mono text-ref text-texte2">Réf. {reference}</p>

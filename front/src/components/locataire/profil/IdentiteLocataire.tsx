@@ -152,10 +152,9 @@ function FormulaireIdentite({ locataire, onFermer }: { locataire: Locataire; onF
 
 interface IdentiteLocataireProps {
   locataire: Locataire;
-  verificationEnCours: boolean;
 }
 
-export function IdentiteLocataire({ locataire, verificationEnCours }: IdentiteLocataireProps) {
+export function IdentiteLocataire({ locataire }: IdentiteLocataireProps) {
   const [modification, setModification] = useState(false);
   const typePiece = TYPES_PIECE.find(({ value }) => value === locataire.typePiece)?.label ?? locataire.typePiece;
   const sexe = SEXES.find(({ value }) => value === normaliserSexe(locataire.sexe))?.label ?? locataire.sexe ?? "";
@@ -167,7 +166,7 @@ export function IdentiteLocataire({ locataire, verificationEnCours }: IdentiteLo
           Identité
         </h2>
         {locataire.statut === "ACTIF" && !modification && (
-          <Button variant="ghost" size="sm" onClick={() => setModification(true)} disabled={verificationEnCours}>
+          <Button variant="ghost" size="sm" onClick={() => setModification(true)}>
             <Pencil aria-hidden />
             Modifier
           </Button>
@@ -180,28 +179,21 @@ export function IdentiteLocataire({ locataire, verificationEnCours }: IdentiteLo
       ) : modification ? (
         <FormulaireIdentite locataire={locataire} onFermer={() => setModification(false)} />
       ) : (
-        <>
-          {verificationEnCours && (
-            <p className="mt-3 text-body-m text-texte2">
-              Modification impossible pendant l'examen de vos documents. Annulez la demande de vérification pour modifier.
-            </p>
-          )}
-          <div className="mt-4">
-            <Lignes
-              lignes={[
-                ["Date de naissance", dateLisible(locataire.dateNaissance)],
-                ["Lieu de naissance", locataire.lieuNaissance ?? ""],
-                ["Nationalité", locataire.nationalite ?? ""],
-                ["Sexe", sexe],
-                ["Situation professionnelle", locataire.situationProfessionnelle ?? ""],
-                ["Pièce", typePiece ? `${typePiece}${locataire.numPieceIdentite ? ` · ${locataire.numPieceIdentite}` : ""}` : ""],
-                ["Délivrée le", dateLisible(locataire.dateDelivrance)],
-                ["Expire le", dateLisible(locataire.dateExpirationPiece)],
-                ["Autorité", locataire.autoriteDelivrance ?? ""],
-              ]}
-            />
-          </div>
-        </>
+        <div className="mt-4">
+          <Lignes
+            lignes={[
+              ["Date de naissance", dateLisible(locataire.dateNaissance)],
+              ["Lieu de naissance", locataire.lieuNaissance ?? ""],
+              ["Nationalité", locataire.nationalite ?? ""],
+              ["Sexe", sexe],
+              ["Situation professionnelle", locataire.situationProfessionnelle ?? ""],
+              ["Pièce", typePiece ? `${typePiece}${locataire.numPieceIdentite ? ` · ${locataire.numPieceIdentite}` : ""}` : ""],
+              ["Délivrée le", dateLisible(locataire.dateDelivrance)],
+              ["Expire le", dateLisible(locataire.dateExpirationPiece)],
+              ["Autorité", locataire.autoriteDelivrance ?? ""],
+            ]}
+          />
+        </div>
       )}
     </section>
   );

@@ -1,19 +1,15 @@
-import { Check } from "lucide-react";
 import { DakarSkyline } from "@/components/brand/DakarSkyline";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { HomeSearchForm } from "@/components/home/HomeSearchForm";
 import { useHomeSearch, type TransactionChoice } from "@/hooks/useHomeSearch";
 
 // Hero de la charte : l'arche (Dakar vue à travers la porte), Louer ou Acheter,
-// trois champs, et les engagements vérifiables de Seek.
+// et la recherche de biens.
 
 const TRANSACTIONS: { value: TransactionChoice; label: string }[] = [
   { value: "location", label: "Louer" },
   { value: "vente", label: "Acheter" },
 ];
-
-// Engagements tenus par le produit : modération des annonces, prix obligatoire, contact direct.
-const ENGAGEMENTS = ["Annonces vérifiées par l'équipe", "Prix toujours affichés", "Contact direct avec le propriétaire"];
 
 const VILLES_AFFICHEES = 4;
 
@@ -49,22 +45,13 @@ const HeroSection = () => {
             Trouvez votre chez‑vous au Sénégal.
           </h1>
           <p className="mt-4 max-w-xl text-body-l text-white/90 lg:text-[20px] lg:leading-[30px]">
-            {villes ? `Location et vente à ${villes}.` : "Location et vente au Sénégal."} Des annonces vérifiées,
-            des prix affichés, des propriétaires joignables.
+            {villes ? `Location et vente à ${villes}.` : "Location et vente au Sénégal."}
           </p>
 
           <div className="mt-6 lg:mt-8">
             <HomeSearchForm search={search} />
           </div>
 
-          <ul className="mt-6 flex flex-wrap gap-x-6 gap-y-3">
-            {ENGAGEMENTS.map((engagement) => (
-              <li key={engagement} className="inline-flex items-center gap-2 text-body-l text-white">
-                <Check aria-hidden className="size-5" />
-                {engagement}
-              </li>
-            ))}
-          </ul>
         </div>
 
         <div className="hidden lg:block">

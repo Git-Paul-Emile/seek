@@ -233,7 +233,7 @@ export default function EnregistrerEspecesModal({ bienId, bailId, echeancier, bi
         <LoadBailStep item={selectedItem} onClose={onClose} />
       ) : (
         <div className="space-y-4">
-          <div className="relative">
+          <div className="relative flex h-12 items-center">
             <Search aria-hidden className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-texte2" />
             <Input
               type="search"
@@ -242,7 +242,7 @@ export default function EnregistrerEspecesModal({ bienId, bailId, echeancier, bi
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Nom, prénom ou téléphone du locataire"
               autoFocus
-              className="pl-12"
+              className="h-12 pl-12 pr-4 text-[16px] leading-5 placeholder:text-[#64748B] placeholder:opacity-100 focus-visible:pl-12 focus-visible:pr-4"
             />
           </div>
 

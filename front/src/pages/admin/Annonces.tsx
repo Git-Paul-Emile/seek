@@ -1,7 +1,7 @@
-import { ChevronRight, Loader2 } from "lucide-react";
+import { Building2, ChevronRight, Loader2, MapPin } from "lucide-react";
 import type { Bien } from "@/api/bien";
 import Pagination from "@/components/ui/Pagination";
-import { NativeSelect } from "@/components/ui/NativeSelect";
+import { SearchField } from "@/components/home/HomeSearchForm";
 import { SheetDialog } from "@/components/ui/SheetDialog";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { BienVignette } from "@/components/owner/BienVignette";
@@ -116,27 +116,26 @@ export default function Annonces() {
             apres={
               <>
                 <span aria-hidden className="mx-1 hidden w-px shrink-0 self-stretch bg-filet sm:block" />
-                <NativeSelect aria-label="Ville" value={m.ville} onChange={(event) => m.setVille(event.target.value)} className="w-48 shrink-0">
-                  <option value="">Ville : toutes</option>
-                  {m.villes.map((ville) => (
-                    <option key={ville} value={ville}>
-                      Ville : {ville}
-                    </option>
-                  ))}
-                </NativeSelect>
-                <NativeSelect
-                  aria-label="Type de logement"
-                  value={m.typeLogementId}
-                  onChange={(event) => m.setTypeLogementId(event.target.value)}
-                  className="w-48 shrink-0"
-                >
-                  <option value="">Type : tous</option>
-                  {m.typesLogement.map((type) => (
-                    <option key={type.id} value={type.id}>
-                      Type : {type.nom}
-                    </option>
-                  ))}
-                </NativeSelect>
+                <div className="w-full rounded-control border border-filet bg-white sm:w-60">
+                  <SearchField
+                    label="Ville"
+                    icon={MapPin}
+                    value={m.ville}
+                    onChange={m.setVille}
+                    placeholder="Toutes les villes"
+                    options={m.villes.map((ville) => ({ value: ville, label: ville }))}
+                  />
+                </div>
+                <div className="w-full rounded-control border border-filet bg-white sm:w-60">
+                  <SearchField
+                    label="Type de logement"
+                    icon={Building2}
+                    value={m.typeLogementId}
+                    onChange={m.setTypeLogementId}
+                    placeholder="Tous les types"
+                    options={m.typesLogement.map((type) => ({ value: type.id, label: type.nom }))}
+                  />
+                </div>
               </>
             }
           />

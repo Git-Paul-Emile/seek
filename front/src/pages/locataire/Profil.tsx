@@ -1,12 +1,10 @@
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowUpRight, Bell, ChevronRight, History, LogOut, UserRoundCog, type LucideIcon } from "lucide-react";
 import { useLocataireAuth } from "@/context/LocataireAuthContext";
-import { useLocataireVerificationStatus } from "@/hooks/useLocataireVerification";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { IdentiteLocataire } from "@/components/locataire/profil/IdentiteLocataire";
-import { VerificationIdentite } from "@/components/locataire/profil/VerificationIdentite";
 
-// Profil du locataire : coordonnées (tenues par le propriétaire), identité, vérification.
+// Profil du locataire : coordonnées (tenues par le propriétaire) et identité.
 // Sur téléphone, l'onglet Profil porte aussi les liens secondaires et la déconnexion.
 
 const LIENS_MOBILES: { to: string; label: string; icon: LucideIcon }[] = [
@@ -76,32 +74,25 @@ function LiensMobiles() {
 
 export default function LocataireProfil() {
   const { locataire } = useLocataireAuth();
-  const { data: verification } = useLocataireVerificationStatus();
   if (!locataire) return null;
-
-  const statutVerification = verification?.statut ?? locataire.verification?.statut ?? "NOT_VERIFIED";
-  const motifRejet = verification?.documents?.motifRejet ?? locataire.verification?.motifRejet;
 
   return (
     <div className="space-y-6">
       <header className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
         <div>
           <h1 className="font-display text-h2 font-bold text-encre lg:text-h1">Mon profil</h1>
-          <p className="mt-1 text-body-l text-texte2">Vos informations et la vérification de votre identité.</p>
+          <p className="mt-1 text-body-l text-texte2">Vos informations personnelles.</p>
         </div>
         <StatusBadge tone={locataire.statut === "ACTIF" ? "positif" : "attente"} className="justify-self-start">
           {locataire.statut === "ACTIF" ? "Compte actif" : "Compte à activer"}
         </StatusBadge>
       </header>
-      <div className="grid gap-6 lg:gap-8 xl:grid-cols-[minmax(0,1fr)_420px]">
-        <div className="space-y-6 lg:space-y-8">
-          <Coordonnees />
-          <IdentiteLocataire locataire={locataire} verificationEnCours={statutVerification === "PENDING"} />
-        </div>
+      <div className="grid gap-6 lg:gap-8 xl:grid-cols-[1fr_1.2fr] items-start">
         <div className="space-y-6">
-          <VerificationIdentite statut={statutVerification} motifRejet={motifRejet} />
+          <Coordonnees />
           <LiensMobiles />
         </div>
+        <IdentiteLocataire locataire={locataire} />
       </div>
     </div>
   );

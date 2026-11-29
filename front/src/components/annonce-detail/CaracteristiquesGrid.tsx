@@ -48,7 +48,7 @@ export function CaracteristiquesGrid({ bien, titre = true }: { bien: Bien; titre
       <ul className="hide-scrollbar -mx-4 flex snap-x gap-3 overflow-x-auto px-4 lg:mx-0 lg:px-0">
         {liste.map(({ icon: Icon, valeur, libelle }) => (
           <li key={libelle} className="flex shrink-0 snap-start items-center gap-3 rounded-card bg-surface py-4 pl-4 pr-6">
-            <Icon aria-hidden className="size-7 shrink-0 text-baobab" strokeWidth={1.75} />
+            <Icon aria-hidden className="size-6 shrink-0 text-baobab" strokeWidth={1.75} />
             <div className="min-w-0">
               <p className="text-h3 font-bold text-encre">{valeur}</p>
               <p className="whitespace-nowrap text-body-m text-texte2">{libelle}</p>

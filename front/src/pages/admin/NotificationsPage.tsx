@@ -1,6 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import { Link } from "react-router-dom";
-import { Bell, ChevronRight, FileSearch, Flag, IdCard, RefreshCw } from "lucide-react";
+import { Bell, ChevronRight, FileSearch, Flag, IdCard, MessageCircle, MessageSquare, RefreshCw } from "lucide-react";
 import { useAdminNotifications } from "@/hooks/useNotificationInApp";
 import type { AdminNotifItem, AdminNotifType } from "@/api/notificationInApp";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,8 @@ const ICONE_TYPE: Record<AdminNotifType, LucideIcon> = {
   ANNONCE_EN_ATTENTE: FileSearch,
   VERIFICATION_EN_ATTENTE: IdCard,
   SIGNALEMENT_ACTIF: Flag,
+  TEMOIGNAGE_EN_ATTENTE: MessageSquare,
+  FEEDBACK_NON_LU: MessageCircle,
 };
 
 function LigneNotification({ item }: { item: AdminNotifItem }) {

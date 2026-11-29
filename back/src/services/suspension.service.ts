@@ -35,6 +35,7 @@ export interface ProprietaireListItem {
   nom: string;
   telephone: string;
   email: string | null;
+  statutVerification: "NOT_VERIFIED" | "PENDING" | "VERIFIED" | "REJECTED";
   estSuspendu: boolean;
   motifSuspension: string | null;
   dateSuspension: Date | null;
@@ -69,6 +70,7 @@ export interface LocataireDetails extends LocataireListItem {
 export const getProprietaires = async (filter?: {
   estSuspendu?: boolean;
   search?: string;
+  statutVerification?: "NOT_VERIFIED" | "PENDING" | "VERIFIED" | "REJECTED";
 }): Promise<ProprietaireListItem[]> => {
   return SuspensionRepo.getProprietaires(filter);
 };

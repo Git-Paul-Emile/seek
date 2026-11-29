@@ -17,8 +17,8 @@ import { cn } from "@/lib/utils";
 // liste et carte côte à côte sur desktop, liste compacte et bouton Carte flottant sur mobile.
 
 const PAGE_WINDOW = 5;
-/** En-tête (80 px) + barre de filtres (74 px) : la carte desktop occupe le reste de l'écran. */
-const DESKTOP_TOP_OFFSET = "top-[154px] h-[calc(100vh-154px)]";
+/** En-tête (96 px) + barre de filtres (74 px) : la carte desktop occupe le reste de l'écran. */
+const DESKTOP_TOP_OFFSET = "top-[170px] h-[calc(100vh-170px)]";
 
 const fenetrePages = (page: number, totalPages: number) => {
   const debut = Math.max(1, Math.min(page - Math.floor(PAGE_WINDOW / 2), totalPages - PAGE_WINDOW + 1));
@@ -99,7 +99,7 @@ const RecherchePage = () => {
       </Helmet>
       <h1 className="sr-only">Annonces immobilières</h1>
 
-      <div className="sticky top-0 z-30 border-b border-filet bg-white lg:top-20">
+      <div className="sticky top-0 z-30 border-b border-filet bg-white lg:top-24">
         {!isDesktop && <MobileSearchBar filters={filters} onOpenFilters={() => setFiltresOuverts(true)} />}
         <div className="flex items-center gap-4 px-4 pb-3 lg:px-6 lg:py-3">
           <div className="min-w-0 flex-1">

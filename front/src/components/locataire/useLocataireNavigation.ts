@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { Bell, FileText, History, House, UserRoundCog, Wallet, type LucideIcon } from "lucide-react";
+import { History, House, UserRoundCog, Wallet, type LucideIcon } from "lucide-react";
 import { useLocataireAuth } from "@/context/LocataireAuthContext";
 import { useLocataireNotifications } from "@/hooks/useNotificationInApp";
 import { useLocataireEcheancier } from "@/hooks/useLocataireEcheancier";
@@ -43,12 +43,10 @@ export function useLocataireNavigation() {
     () => [
       { to: "/locataire/dashboard", label: "Accueil", shortLabel: "Accueil", icon: House },
       { to: "/locataire/paiements", label: "Paiements", shortLabel: "Paiements", icon: Wallet, badge: nbRetards },
-      { to: "/locataire/documents", label: "Documents", shortLabel: "Documents", icon: FileText },
       { to: "/locataire/historique", label: "Mes logements", shortLabel: "Logements", icon: History },
       { to: "/locataire/proprietaire", label: "Mon propriétaire", shortLabel: "Propriétaire", icon: UserRoundCog },
-      { to: "/locataire/notifications", label: "Notifications", shortLabel: "Notifications", icon: Bell, badge: nbNonLues },
     ],
-    [nbRetards, nbNonLues],
+    [nbRetards],
   );
 
   const initiales = `${locataire?.prenom?.[0] ?? ""}${locataire?.nom?.[0] ?? ""}`.toUpperCase() || "L";

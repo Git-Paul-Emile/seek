@@ -53,6 +53,17 @@ const PORTRAIT: Composition = {
   ],
 };
 
+// Variante utilisée sur les pages d'authentification : les immeubles restent dans le cadre.
+const PORTRAIT_AUTH: Composition = {
+  ...PORTRAIT,
+  buildings: [
+    { x: 12, top: 322, width: 165, lit: ["0-1", "3-0", "4-1"] },
+    { x: 195, top: 383, width: 225, dark: true, lit: ["0-0", "1-1", "4-0"] },
+    { x: 450, top: 203, width: 180, lit: ["1-0", "2-1", "5-0", "6-1"] },
+    { x: 650, top: 443, width: 240, lit: ["1-0", "2-1"] },
+  ],
+};
+
 // Panoramique : planche « Accueil mobile », arche large au-dessus du formulaire.
 const PANORAMA: Composition = {
   width: 1430,
@@ -91,17 +102,17 @@ function windowsFor(building: Building, ground: number) {
 }
 
 interface DakarSkylineProps {
-  variant?: "portrait" | "panorama";
+  variant?: "portrait" | "portrait-auth" | "panorama";
   className?: string;
 }
 
 export function DakarSkyline({ variant = "portrait", className }: DakarSkylineProps) {
   const clipId = useId();
-  const scene = variant === "portrait" ? PORTRAIT : PANORAMA;
+  const scene = variant === "panorama" ? PANORAMA : variant === "portrait-auth" ? PORTRAIT_AUTH : PORTRAIT;
   const { width, height, ground } = scene;
   const radius = width / 2;
   const archPath =
-    variant === "portrait"
+    variant !== "panorama"
       ? `M0 ${height} V${radius} A${radius} ${radius} 0 0 1 ${width} ${radius} V${height} Z`
       : `M0 ${height} V360 A${radius} 360 0 0 1 ${width} 360 V${height} Z`;
   const dashRows = [ground + 60, ground + 126, ground + 192];

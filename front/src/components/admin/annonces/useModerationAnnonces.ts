@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import type { AnnoncesAdminParams, Bien, StatutAnnonce } from "@/api/bien";
 import type { StatusTone } from "@/components/ui/StatusBadge";
@@ -30,7 +31,12 @@ const paramsStatut = (filtre: FiltreAnnonces): Pick<AnnoncesAdminParams, "statut
 };
 
 export function useModerationAnnonces() {
-  const [filtre, setFiltreBrut] = useState<FiltreAnnonces>("EN_ATTENTE");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const statutInitial = searchParams.get("statut");
+  const choixInitiaux: FiltreAnnonces[] = ["EN_ATTENTE", "SIGNALEES", "PUBLIE", "REJETE", "TOUS"];
+  const [filtre, setFiltreBrut] = useState<FiltreAnnonces>(() =>
+    choixInitiaux.includes(statutInitial as FiltreAnnonces) ? statutInitial as FiltreAnnonces : "EN_ATTENTE",
+  );
   const [page, setPage] = useState(1);
   const [selection, setSelection] = useState<Set<string>>(new Set());
   const [ouverte, setOuverte] = useState<Bien | null>(null);
@@ -78,6 +84,12 @@ export function useModerationAnnonces() {
 
   const setFiltre = (valeur: FiltreAnnonces) => {
     setFiltreBrut(valeur);
+    setSearchParams((params) => {
+      const suivants = new URLSearchParams(params);
+      if (valeur === "EN_ATTENTE") suivants.delete("statut");
+      else suivants.set("statut", valeur);
+      return suivants;
+    }, { replace: true });
     revenirAuDebut();
   };
 

@@ -1,8 +1,8 @@
-import { Bell, Check, Loader2 } from "lucide-react";
+import { Bell, Building2, Check, Loader2, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/FieldError";
-import { NativeSelect } from "@/components/ui/NativeSelect";
 import { PhoneInput } from "@/components/ui/PhoneInput";
+import { SearchField } from "@/components/home/HomeSearchForm";
 import { useAlerteSmsForm } from "@/hooks/useAlerteSmsForm";
 
 // « Soyez prévenu par SMS » : numéro, type, quartier, et c'est parti.
@@ -12,7 +12,7 @@ const AlertSubscriptionSection = ({ titreNiveau = "h2" }: { titreNiveau?: "h1" |
   const Titre = titreNiveau;
 
   return (
-    <section id="alertes" className="pb-12 lg:pb-20" aria-labelledby="alerte-titre">
+    <section id="alertes" className="pb-16 lg:pb-24" aria-labelledby="alerte-titre">
       <div className="container">
         <div className="rounded-sheet bg-surface p-6 lg:grid lg:grid-cols-[1fr_1.4fr] lg:items-center lg:gap-10 lg:p-10">
           <div className="lg:flex lg:items-start lg:gap-5">
@@ -65,31 +65,25 @@ const AlertSubscriptionSection = ({ titreNiveau = "h2" }: { titreNiveau?: "h1" |
                 {form.erreurTelephone && <FieldError id="alerte-telephone-erreur">{form.erreurTelephone}</FieldError>}
               </div>
               <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label htmlFor="alerte-type" className="mb-2 block text-body-m font-semibold text-encre">
-                    Type de logement
-                  </label>
-                  <NativeSelect id="alerte-type" value={form.typeLogement} onChange={(e) => form.setTypeLogement(e.target.value)}>
-                    <option value="">Tous les types</option>
-                    {form.typeOptions.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </NativeSelect>
+                <div className="min-w-0 rounded-[22px] border border-filet bg-white">
+                  <SearchField
+                    label="Type de logement"
+                    icon={Building2}
+                    value={form.typeLogement}
+                    onChange={form.setTypeLogement}
+                    placeholder="Tous les types"
+                    options={form.typeOptions}
+                  />
                 </div>
-                <div>
-                  <label htmlFor="alerte-quartier" className="mb-2 block text-body-m font-semibold text-encre">
-                    Quartier
-                  </label>
-                  <NativeSelect id="alerte-quartier" value={form.quartier} onChange={(e) => form.setQuartier(e.target.value)}>
-                    <option value="">Tous les quartiers</option>
-                    {form.quartierOptions.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </NativeSelect>
+                <div className="min-w-0 rounded-[22px] border border-filet bg-white">
+                  <SearchField
+                    label="Quartier"
+                    icon={MapPin}
+                    value={form.quartier}
+                    onChange={form.setQuartier}
+                    placeholder="Tous les quartiers"
+                    options={form.quartierOptions}
+                  />
                 </div>
               </div>
               {form.erreurEnvoi && <FieldError id="alerte-envoi-erreur">{form.erreurEnvoi}</FieldError>}

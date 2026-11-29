@@ -32,7 +32,7 @@ export function AnnonceResume({ bien }: { bien: Bien }) {
         )}
         {bien.meuble && (
           <span className="inline-flex items-center gap-1.5 rounded-full bg-baobab-100 px-3 py-1 text-body-m font-semibold text-baobab">
-            <Armchair aria-hidden className="size-4" />
+            <Armchair aria-hidden className="size-3.5" />
             Meublé
           </span>
         )}
@@ -42,7 +42,7 @@ export function AnnonceResume({ bien }: { bien: Bien }) {
 
       {lieu && (
         <p className="mt-3 flex gap-2 text-body-l text-texte2">
-          <MapPin aria-hidden className="mt-0.5 size-5 shrink-0 text-encre" strokeWidth={1.75} />
+          <MapPin aria-hidden className="mt-0.5 size-4 shrink-0 text-encre" strokeWidth={1.75} />
           <span>
             <strong className="font-bold text-encre">{lieu}</strong>
             {bien.pointRepere && ` · Point de repère : ${bien.pointRepere}`}
@@ -67,7 +67,7 @@ export function AnnonceResume({ bien }: { bien: Bien }) {
       <ul className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-body-l text-texte2">
         {(bien.nbVues ?? 0) > 0 && (
           <li className="inline-flex items-center gap-2">
-            <Eye aria-hidden className="size-5" strokeWidth={1.75} />
+            <Eye aria-hidden className="size-4" strokeWidth={1.75} />
             {bien.nbVues?.toLocaleString("fr-FR")} vue{(bien.nbVues ?? 0) > 1 ? "s" : ""}
           </li>
         )}
@@ -76,7 +76,7 @@ export function AnnonceResume({ bien }: { bien: Bien }) {
 
       {bien.disponibleLe && (
         <div className="mt-6 flex gap-4 rounded-card bg-soleil-100 p-5">
-          <CalendarDays aria-hidden className="size-6 shrink-0 text-encre" strokeWidth={1.75} />
+          <CalendarDays aria-hidden className="size-5 shrink-0 text-encre" strokeWidth={1.75} />
           <div>
             <p className="text-body-l font-bold text-encre">Disponible le {formatDateLongue(bien.disponibleLe)}</p>
             <p className="text-body-m text-encre">Visites sur rendez-vous avec le propriétaire.</p>

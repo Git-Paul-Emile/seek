@@ -26,12 +26,15 @@ export interface SuspensionResponse {
 }
 
 // Types pour les listes
+export type StatutVerificationProprietaire = "NOT_VERIFIED" | "PENDING" | "VERIFIED" | "REJECTED";
+
 export interface ProprietaireListItem {
   id: string;
   prenom: string;
   nom: string;
   telephone: string;
   email: string | null;
+  statutVerification: StatutVerificationProprietaire;
   estSuspendu: boolean;
   motifSuspension: string | null;
   dateSuspension: string | null;
@@ -65,6 +68,7 @@ export interface LocataireDetails extends LocataireListItem {
 export const getProprietairesApi = async (params?: {
   estSuspendu?: boolean;
   search?: string;
+  statutVerification?: StatutVerificationProprietaire;
 }): Promise<{ status: string; message: string; data: ProprietaireListItem[] }> => {
   const { data } = await suspensionApi.get("/proprietaires", { params });
   return data;

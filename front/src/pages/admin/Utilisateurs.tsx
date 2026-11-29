@@ -1,8 +1,8 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { format } from "date-fns";
 import { toast } from "sonner";
-import { FileText, Loader2 } from "lucide-react";
+import { FileText, ListFilter, Loader2 } from "lucide-react";
 import {
   useProprietaires,
   useLocataires,
@@ -15,13 +15,14 @@ import {
   useProprietaireWithBiens,
   useLocataireWithBails,
 } from "@/hooks/useSuspension";
-import type { BailWithBienDetails, Bien, LocataireListItem, ProprietaireListItem } from "@/api/suspension";
+import type { BailWithBienDetails, Bien, LocataireListItem, ProprietaireListItem, StatutVerificationProprietaire } from "@/api/suspension";
 import type { StatutAnnonce } from "@/api/bien";
 import { Button, buttonVariants } from "@/components/ui/button";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import { SheetDialog } from "@/components/ui/SheetDialog";
 import { StatusBadge, type StatusTone } from "@/components/ui/StatusBadge";
 import { FenetreSuspension } from "@/components/admin/comptes/FenetreSuspension";
+import { SearchField } from "@/components/home/HomeSearchForm";
 import { STATUT_ANNONCE } from "@/components/admin/annonces/useModerationAnnonces";
 import { EnTeteAdmin, Initiales, LigneChargement, LigneMessage, RechercheAdmin, Tableau, Td, TeteTableau, Th, Tr } from "@/components/admin/table/Tableau";
 import { formatMontant } from "@/lib/fcfa";
@@ -46,6 +47,13 @@ const STATUT_BAIL: Record<string, { label: string; tone: StatusTone }> = {
 
 const STATUT_CONTRAT: Record<string, string> = { ACTIF: "Actif", BROUILLON: "Brouillon", ARCHIVE: "Archivé" };
 const FREQUENCE: Record<string, string> = { MENSUEL: "par mois", TRIMESTRIEL: "par trimestre", ANNUEL: "par an" };
+
+const VERIFICATION_PROPRIETAIRE: Record<StatutVerificationProprietaire, { label: string; tone: StatusTone }> = {
+  NOT_VERIFIED: { label: "Non vérifié", tone: "neutre" },
+  PENDING: { label: "À vérifier", tone: "attente" },
+  VERIFIED: { label: "Vérifié", tone: "positif" },
+  REJECTED: { label: "Refusé", tone: "arret" },
+};
 
 const date = (valeur: string) => format(new Date(valeur), "dd/MM/yyyy");
 
@@ -84,6 +92,13 @@ function InfosCompte({ compte }: { compte: Compte & { estSuspendu: boolean } }) 
       <Info libelle="Compte">
         <StatutCompte suspendu={compte.estSuspendu} />
       </Info>
+      {"statutVerification" in compte && (
+        <Info libelle="Vérification d'identité">
+          <StatusBadge tone={VERIFICATION_PROPRIETAIRE[compte.statutVerification].tone}>
+            {VERIFICATION_PROPRIETAIRE[compte.statutVerification].label}
+          </StatusBadge>
+        </Info>
+      )}
       <Info libelle="Inscrit le">{date(compte.createdAt)}</Info>
       {compte.estSuspendu && compte.motifSuspension && <Info libelle="Motif de suspension">{compte.motifSuspension}</Info>}
       {compte.estSuspendu && compte.dateSuspension && <Info libelle="Suspendu le">{date(compte.dateSuspension)}</Info>}
@@ -235,8 +250,13 @@ function FicheLocataire({ id }: { id: string }) {
 
 export default function UtilisateursPage() {
   const { type } = useParams<{ type: TypeCompte }>();
+  const [searchParams, setSearchParams] = useSearchParams();
   const typeCompte: TypeCompte = type === "locataires" ? "locataires" : "proprietaires";
   const estProprietaires = typeCompte === "proprietaires";
+  const statutParam = searchParams.get("statutVerification");
+  const statutVerification = estProprietaires && statutParam && Object.prototype.hasOwnProperty.call(VERIFICATION_PROPRIETAIRE, statutParam)
+    ? (statutParam as StatutVerificationProprietaire)
+    : undefined;
   const [recherche, setRecherche] = useState("");
   const [rechercheEnvoyee, setRechercheEnvoyee] = useState("");
   const [ouvert, setOuvert] = useState<Compte | null>(null);
@@ -253,9 +273,9 @@ export default function UtilisateursPage() {
     setAction(null);
   }, [typeCompte]);
 
-  const filtre = { search: rechercheEnvoyee || undefined };
-  const proprietaires = useProprietaires(filtre);
-  const locataires = useLocataires(filtre);
+  const filtreRecherche = { search: rechercheEnvoyee || undefined };
+  const proprietaires = useProprietaires({ ...filtreRecherche, statutVerification });
+  const locataires = useLocataires(filtreRecherche);
   const suspendreProprietaire = useSuspendreProprietaire();
   const reactiverProprietaire = useReactiverProprietaire();
   const supprimerProprietaire = useSupprimerProprietaire();
@@ -268,6 +288,13 @@ export default function UtilisateursPage() {
   const nbSuspendus = comptes.filter(({ estSuspendu }) => estSuspendu).length;
   const enCours = [suspendreProprietaire, reactiverProprietaire, supprimerProprietaire, suspendreLocataire, reactiverLocataire, supprimerLocataire].some(({ isPending }) => isPending);
   const nomOuvert = ouvert ? `${ouvert.prenom} ${ouvert.nom}` : "";
+
+  const changerVerification = (valeur: string) => {
+    const nouveauxParametres = new URLSearchParams(searchParams);
+    if (valeur) nouveauxParametres.set("statutVerification", valeur);
+    else nouveauxParametres.delete("statutVerification");
+    setSearchParams(nouveauxParametres);
+  };
 
   const terminer = (message: string) => {
     toast.success(message);
@@ -312,8 +339,24 @@ export default function UtilisateursPage() {
     <div>
       <EnTeteAdmin
         titre={estProprietaires ? "Propriétaires" : "Locataires"}
-        description={requete.isLoading ? "Chargement…" : `${comptes.length} compte${comptes.length > 1 ? "s" : ""} · ${nbSuspendus} suspendu${nbSuspendus > 1 ? "s" : ""}`}
-        actions={<RechercheAdmin label="Rechercher un compte" placeholder="Nom, téléphone ou e-mail" value={recherche} onChange={setRecherche} />}
+        description={requete.isLoading ? "Chargement…" : `${comptes.length} compte${comptes.length > 1 ? "s" : ""} · ${nbSuspendus} suspendu${nbSuspendus > 1 ? "s" : ""}${statutVerification ? ` · ${VERIFICATION_PROPRIETAIRE[statutVerification].label}` : ""}`}
+        actions={
+          <div className={estProprietaires ? "grid w-full gap-2 sm:w-[560px] sm:grid-cols-[minmax(220px,1fr)_240px]" : "w-full sm:w-auto"}>
+            <RechercheAdmin label="Rechercher un compte" placeholder="Nom, téléphone ou e-mail" value={recherche} onChange={setRecherche} />
+            {estProprietaires && (
+              <div className="rounded-control border border-filet bg-white">
+                <SearchField
+                  label="Vérification d'identité"
+                  icon={ListFilter}
+                  value={statutVerification ?? ""}
+                  onChange={changerVerification}
+                  placeholder="Tous les statuts"
+                  options={Object.entries(VERIFICATION_PROPRIETAIRE).map(([value, option]) => ({ value, label: option.label }))}
+                />
+              </div>
+            )}
+          </div>
+        }
       />
 
       <Tableau label={estProprietaires ? "Propriétaires" : "Locataires"}>
@@ -327,7 +370,7 @@ export default function UtilisateursPage() {
           {requete.isLoading ? (
             <LigneChargement colonnes={NB_COLONNES} label="Chargement des comptes" />
           ) : comptes.length === 0 ? (
-            <LigneMessage colonnes={NB_COLONNES}>{rechercheEnvoyee ? "Aucun compte ne correspond à cette recherche." : "Aucun compte pour l'instant."}</LigneMessage>
+            <LigneMessage colonnes={NB_COLONNES}>{statutVerification ? `Aucun propriétaire avec le statut « ${VERIFICATION_PROPRIETAIRE[statutVerification].label} ».` : rechercheEnvoyee ? "Aucun compte ne correspond à cette recherche." : "Aucun compte pour l'instant."}</LigneMessage>
           ) : (
             comptes.map((compte) => (
               <Tr key={compte.id} selectionne={ouvert?.id === compte.id} onClick={() => setOuvert(compte)}>
@@ -344,7 +387,14 @@ export default function UtilisateursPage() {
                   {compte.email && <span className="block max-w-[240px] truncate text-texte2">{compte.email}</span>}
                 </Td>
                 <Td>
-                  <StatutCompte suspendu={compte.estSuspendu} />
+                  <span className="flex flex-wrap items-center gap-1.5">
+                    <StatutCompte suspendu={compte.estSuspendu} />
+                    {estProprietaires && "statutVerification" in compte && (
+                      <StatusBadge size="sm" tone={VERIFICATION_PROPRIETAIRE[compte.statutVerification].tone}>
+                        {VERIFICATION_PROPRIETAIRE[compte.statutVerification].label}
+                      </StatusBadge>
+                    )}
+                  </span>
                 </Td>
                 <Td className="whitespace-nowrap tabular-nums text-texte2">{date(compte.createdAt)}</Td>
               </Tr>

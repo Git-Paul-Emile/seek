@@ -17,12 +17,13 @@ import {
   getLocataireAvecDocumentsApi,
   type SuspensionInfo,
   type ProprietaireListItem,
+  type StatutVerificationProprietaire,
   type LocataireListItem,
 } from "@/api/suspension";
 
 // ─── Hooks pour la liste des propriétaires ───────────────────────────────────
 
-export function useProprietaires(filter?: { estSuspendu?: boolean; search?: string }) {
+export function useProprietaires(filter?: { estSuspendu?: boolean; search?: string; statutVerification?: StatutVerificationProprietaire }) {
   return useQuery({
     queryKey: ["suspensionProprietaires", filter],
     queryFn: () => getProprietairesApi(filter),

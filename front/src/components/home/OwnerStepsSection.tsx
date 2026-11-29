@@ -16,12 +16,11 @@ const OwnerStepsSection = () => {
   const { commencerHref, isOwnerAuth } = usePublicSession();
   const libelle = isOwnerAuth ? "Aller à mon tableau de bord" : "Commencer gratuitement";
   return (
-  <section className="pb-12 lg:pb-20" aria-labelledby="proprietaires-titre">
+  <section className="pb-16 lg:pb-24" aria-labelledby="proprietaires-titre">
     <div className="container">
       <div className="rounded-sheet bg-soleil p-6 text-encre lg:grid lg:grid-cols-2 lg:items-center lg:gap-12 lg:p-12">
         <div>
-          <p className="text-overline font-bold uppercase">Vous êtes propriétaire ?</p>
-          <h2 id="proprietaires-titre" className="mt-3 text-display-m font-bold lg:text-[56px] lg:leading-[60px]">
+          <h2 id="proprietaires-titre" className="text-display-m font-bold lg:text-[56px] lg:leading-[60px]">
             Vos loyers, sans cahier ni Excel.
           </h2>
           <p className="mt-4 hidden text-body-l lg:block">

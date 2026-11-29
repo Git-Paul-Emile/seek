@@ -5,6 +5,7 @@ import { prisma } from "../config/database.js";
 export interface GetProprietairesFilter {
   estSuspendu?: boolean;
   search?: string;
+  statutVerification?: "NOT_VERIFIED" | "PENDING" | "VERIFIED" | "REJECTED";
 }
 
 export const getProprietaires = async (filter?: GetProprietairesFilter) => {
@@ -12,6 +13,10 @@ export const getProprietaires = async (filter?: GetProprietairesFilter) => {
   
   if (filter?.estSuspendu !== undefined) {
     where.estSuspendu = filter.estSuspendu;
+  }
+
+  if (filter?.statutVerification) {
+    where.statutVerification = filter.statutVerification;
   }
   
   if (filter?.search) {
@@ -31,6 +36,7 @@ export const getProprietaires = async (filter?: GetProprietairesFilter) => {
       nom: true,
       telephone: true,
       email: true,
+      statutVerification: true,
       estSuspendu: true,
       motifSuspension: true,
       dateSuspension: true,
@@ -51,6 +57,7 @@ export const getProprietaireById = async (id: string) => {
       nom: true,
       telephone: true,
       email: true,
+      statutVerification: true,
       estSuspendu: true,
       motifSuspension: true,
       dateSuspension: true,

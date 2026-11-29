@@ -169,6 +169,17 @@
     display: none;  /* Chrome, Safari and Opera */
   }
 
+  /* Masque les barres dans les fenêtres et tous leurs panneaux défilables internes. */
+  .modal-no-scrollbars,
+  .modal-no-scrollbars * {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  .modal-no-scrollbars::-webkit-scrollbar,
+  .modal-no-scrollbars *::-webkit-scrollbar {
+    display: none;
+  }
+
   /* Stagger animation for list rows — set --stagger: N via inline style */
   .stagger-item {
     animation: slide-up 0.25s ease-out both;

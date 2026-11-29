@@ -30,14 +30,17 @@ const LONGUEUR_DESCRIPTION_OG = 160;
 
 function FicheSquelette() {
   return (
-    <div className="animate-pulse" aria-busy="true" aria-label="Chargement de l'annonce">
-      <div className="aspect-[4/3] bg-surface lg:container lg:mt-6 lg:aspect-auto lg:h-[480px] lg:rounded-sheet" />
-      <div className="container mt-6 space-y-3">
-        <div className="h-6 w-24 rounded-full bg-surface" />
-        <div className="h-8 w-3/4 rounded bg-surface" />
-        <div className="h-5 w-1/2 rounded bg-surface" />
-        <div className="h-10 w-2/3 rounded bg-surface" />
+    <div className="container mt-0 animate-pulse lg:mt-6 lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-10" aria-busy="true" aria-label="Chargement de l'annonce">
+      <div className="min-w-0">
+        <div className="-mx-4 aspect-[4/3] bg-surface lg:mx-0 lg:aspect-auto lg:h-[480px] lg:rounded-sheet" />
+        <div className="mt-6 space-y-3 lg:mt-8">
+          <div className="h-6 w-24 rounded-full bg-surface" />
+          <div className="h-8 w-3/4 rounded bg-surface" />
+          <div className="h-5 w-1/2 rounded bg-surface" />
+          <div className="h-10 w-2/3 rounded bg-surface" />
+        </div>
       </div>
+      <aside className="hidden lg:block"><div className="sticky top-28 h-64 rounded-sheet bg-surface" /></aside>
     </div>
   );
 }
@@ -105,21 +108,22 @@ export default function AnnonceDetail() {
         <meta name="twitter:card" content="summary_large_image" />
       </Helmet>
 
-      <div className="lg:container lg:pt-6">
-        <AnnonceGallery bien={bien} onShare={() => void contact.partager()} />
-      </div>
-
-      <div className="container mt-6 lg:mt-10 lg:grid lg:grid-cols-[1fr_380px] lg:gap-12">
-        <div className="space-y-10">
-          <AnnonceResume bien={bien} />
-          <CaracteristiquesGrid bien={bien} />
-          <DescriptionEquipements bien={bien} />
-          <VideoSection bien={bien} />
-          <LocalisationSection bien={bien} />
-          <div className="space-y-6">
-            <ProprietaireCard bien={bien} onSignaler={() => setSignalementOuvert(true)} />
+      <div className="container mt-0 lg:mt-6 lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-10">
+        <div className="min-w-0">
+          <div className="-mx-4 lg:mx-0">
+            <AnnonceGallery bien={bien} onShare={() => void contact.partager()} />
           </div>
-          <AnnonceContactForm bien={bien} />
+          <div className="mt-6 space-y-10 lg:mt-8">
+            <AnnonceResume bien={bien} />
+            <CaracteristiquesGrid bien={bien} />
+            <DescriptionEquipements bien={bien} />
+            <VideoSection bien={bien} />
+            <LocalisationSection bien={bien} />
+            <div className="space-y-6">
+              <ProprietaireCard bien={bien} onSignaler={() => setSignalementOuvert(true)} />
+            </div>
+            <AnnonceContactForm bien={bien} />
+          </div>
         </div>
         <aside className="hidden lg:block">
           <div className="sticky top-28">

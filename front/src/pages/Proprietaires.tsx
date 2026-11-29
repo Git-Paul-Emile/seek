@@ -57,8 +57,7 @@ const Proprietaires = () => {
       <section className="bg-soleil text-encre" aria-labelledby="proprietaires-titre">
         <div className="container grid gap-10 py-12 lg:grid-cols-2 lg:items-center lg:py-20">
           <div>
-            <p className="text-overline font-bold uppercase">Gestion locative</p>
-            <h1 id="proprietaires-titre" className="mt-3 text-display-m font-bold text-baobab lg:text-display-xl">
+            <h1 id="proprietaires-titre" className="text-display-m font-bold text-baobab lg:text-display-xl">
               Vos loyers, sans cahier.
             </h1>
             <p className="mt-4 max-w-lg text-body-l lg:text-[20px] lg:leading-[30px]">

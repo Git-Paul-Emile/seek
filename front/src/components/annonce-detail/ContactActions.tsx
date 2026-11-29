@@ -26,14 +26,14 @@ export function ContactBar({ bien, contact }: { bien: Bien; contact: Contact }) 
         {contact.whatsappHref && (
           <Button asChild variant="outline" size="icon" className="size-14">
             <a href={contact.whatsappHref} target="_blank" rel="noopener noreferrer" aria-label="Envoyer un message WhatsApp au propriétaire">
-              <MessageCircle aria-hidden className="!size-6" />
+              <MessageCircle aria-hidden className="!size-5" />
             </a>
           </Button>
         )}
         {contact.appelHref && (
           <Button asChild size="lg" className="h-14 px-6">
             <a href={contact.appelHref}>
-              <Phone aria-hidden />
+              <Phone aria-hidden className="!size-4" />
               Appeler
             </a>
           </Button>
@@ -52,7 +52,7 @@ export function ContactCard({ bien, contact }: { bien: Bien; contact: Contact })
         {contact.appelHref && (
           <Button asChild size="lg" className="w-full">
             <a href={contact.appelHref}>
-              <Phone aria-hidden />
+              <Phone aria-hidden className="!size-4" />
               Appeler le propriétaire
             </a>
           </Button>
@@ -60,7 +60,7 @@ export function ContactCard({ bien, contact }: { bien: Bien; contact: Contact })
         {contact.whatsappHref && (
           <Button asChild variant="outline" size="lg" className="w-full">
             <a href={contact.whatsappHref} target="_blank" rel="noopener noreferrer">
-              <MessageCircle aria-hidden />
+              <MessageCircle aria-hidden className="!size-4" />
               Demander une visite sur WhatsApp
             </a>
           </Button>
@@ -68,7 +68,7 @@ export function ContactCard({ bien, contact }: { bien: Bien; contact: Contact })
         {contact.emailHref && (
           <Button asChild variant="link" className="w-full">
             <a href={contact.emailHref}>
-              <Mail aria-hidden />
+              <Mail aria-hidden className="!size-4" />
               Écrire un e-mail
             </a>
           </Button>

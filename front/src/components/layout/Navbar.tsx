@@ -55,7 +55,7 @@ function MobileMenu({ tone }: { tone: NavbarTone }) {
       </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-[60] bg-encre/50 data-[state=open]:animate-overlay-in" />
-        <Dialog.Content className="fixed inset-y-0 right-0 z-[61] flex w-[86%] max-w-sm flex-col rounded-l-sheet bg-white p-4 focus:outline-none">
+        <Dialog.Content className="modal-no-scrollbars fixed inset-y-0 right-0 z-[61] flex w-[86%] max-w-sm flex-col rounded-l-sheet bg-white p-4 focus:outline-none">
           <div className="flex items-center justify-between pb-4">
             <Logo height={28} />
             <Dialog.Close asChild>
@@ -185,7 +185,7 @@ const Navbar = ({ tone = "blanc", center, hideOnMobile = false }: NavbarProps) =
         hideOnMobile && "hidden lg:block",
       )}
     >
-      <div className={cn("flex h-20 items-center gap-6", center ? "px-4 lg:px-6" : "container")}>
+      <div className={cn("flex h-20 items-center gap-6", center && "lg:h-24", center ? "px-4 lg:px-6" : "container")}>
         <Link to="/" aria-label="Seek, accueil" className="shrink-0">
           <Logo variant={onBaobab ? "blanc" : "principal"} height={center ? 30 : 36} />
         </Link>

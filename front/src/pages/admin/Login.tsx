@@ -102,8 +102,7 @@ export default function AdminLogin() {
       </header>
       <main className="flex flex-1 items-center justify-center py-10">
         <div className="w-full max-w-md rounded-sheet bg-white p-6 sm:p-8">
-          <p className="text-overline font-semibold uppercase text-baobab">Administration</p>
-          <h1 className="mt-2 font-display text-h2 font-bold text-encre">Connexion</h1>
+          <h1 className="font-display text-h2 font-bold text-encre">Connexion</h1>
           <p className="mt-1 text-body-l text-texte2">Accès réservé aux administrateurs de Seek.</p>
           <form onSubmit={handleSubmit(onSubmit)} noValidate className="mt-8 space-y-5">
             <FormField label="Adresse e-mail" error={errors.email?.message}>

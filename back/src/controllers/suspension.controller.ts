@@ -18,16 +18,18 @@ interface ReactiverBody {
 interface ListQuery {
   estSuspendu?: string;
   search?: string;
+  statutVerification?: string;
 }
 
 // ─── Liste des propriétaires ─────────────────────────────────────────────────
 
 export const getProprietaires = async (req: Request, res: Response): Promise<void> => {
-  const { estSuspendu, search } = req.query as ListQuery;
+  const { estSuspendu, search, statutVerification } = req.query as ListQuery;
 
   const filter: {
     estSuspendu?: boolean;
     search?: string;
+    statutVerification?: "NOT_VERIFIED" | "PENDING" | "VERIFIED" | "REJECTED";
   } = {};
 
   if (estSuspendu !== undefined) {
@@ -36,6 +38,10 @@ export const getProprietaires = async (req: Request, res: Response): Promise<voi
 
   if (search) {
     filter.search = search;
+  }
+
+  if (["NOT_VERIFIED", "PENDING", "VERIFIED", "REJECTED"].includes(statutVerification ?? "")) {
+    filter.statutVerification = statutVerification as NonNullable<typeof filter.statutVerification>;
   }
 
   try {

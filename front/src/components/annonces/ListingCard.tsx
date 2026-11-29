@@ -170,9 +170,7 @@ export function ListingCard({
   priority = false,
   className,
 }: ListingCardProps) {
-  const { isSelected } = useComparison();
   const titre = annonce.titre ?? "Annonce";
-  const compared = comparable ? isSelected(comparable.id) : false;
   const traits = caracteristiques(annonce);
   const hoverProps = onHover
     ? { onMouseEnter: () => onHover(annonce.id), onMouseLeave: () => onHover(null) }
@@ -214,7 +212,7 @@ export function ListingCard({
       className={cn(
         // Survol (ou marqueur survolé sur la carte) : la photo zoome, sans ombre ni bordure.
         "group relative flex h-full flex-col overflow-hidden rounded-card border bg-white",
-        compared ? "border-2 border-baobab" : "border-filet",
+        "border-filet",
         className,
       )}
     >

@@ -1,5 +1,6 @@
 import { Link, useLocation } from "react-router-dom";
-import { LogOut } from "lucide-react";
+import { ChevronDown, LogOut } from "lucide-react";
+import { useState } from "react";
 import { Logo } from "@/components/brand/Logo";
 import { cn } from "@/lib/utils";
 import { estActif, useAdminNavigation, useDeconnexionAdmin, type AdminNavLien } from "./useAdminNavigation";
@@ -28,24 +29,45 @@ export function Compteur({ valeur, max = MAX_BADGE }: { valeur?: number; max?: n
 
 function LienSection({ lien, pathname, onNavigate }: { lien: AdminNavLien; pathname: string; onNavigate?: () => void }) {
   const actif = estActif(pathname, lien);
+  const [ouvert, setOuvert] = useState(Boolean(lien.enfants?.length));
   const Icon = lien.icon;
   return (
     <li>
-      <Link
-        to={lien.to}
-        onClick={onNavigate}
-        aria-current={actif && !lien.enfants ? "page" : undefined}
-        className={cn(
-          "flex min-h-12 items-center gap-3 rounded-control px-4 py-2 text-body-l font-medium transition-colors duration-hover",
-          actif ? "bg-white font-semibold text-encre" : "text-white/80 hover:bg-white/10 hover:text-white",
+      <div className={cn(
+        "flex min-h-12 items-center gap-1 rounded-control transition-colors",
+        actif ? "bg-white" : "hover:bg-white/10",
+      )}>
+        <Link
+          to={lien.to}
+          onClick={onNavigate}
+          aria-current={actif && !lien.enfants ? "page" : undefined}
+          className={cn(
+            "flex min-h-12 min-w-0 flex-1 items-center gap-3 rounded-control px-4 py-2 text-body-l font-medium transition-colors duration-hover",
+            actif ? "font-semibold text-encre" : "text-white/80 hover:text-white",
+          )}
+        >
+          <Icon aria-hidden className="size-5 shrink-0" strokeWidth={1.75} />
+          <span className="flex-1 leading-tight">{lien.label}</span>
+          <Compteur valeur={lien.badge} />
+        </Link>
+        {lien.enfants && (
+          <button
+            type="button"
+            aria-label={`${ouvert ? "Replier" : "Déplier"} ${lien.label}`}
+            aria-expanded={ouvert}
+            aria-controls={`sous-menu-${lien.to.replace(/[^a-zA-Z0-9_-]/g, "-")}`}
+            onClick={() => setOuvert((valeur) => !valeur)}
+            className={cn(
+              "flex size-10 shrink-0 items-center justify-center rounded-control transition-colors",
+              actif ? "text-encre" : "text-white/75 hover:text-white",
+            )}
+          >
+            <ChevronDown aria-hidden className={cn("size-4 transition-transform", ouvert && "rotate-180")} />
+          </button>
         )}
-      >
-        <Icon aria-hidden className="size-5 shrink-0" strokeWidth={1.75} />
-        <span className="flex-1 leading-tight">{lien.label}</span>
-        <Compteur valeur={lien.badge} />
-      </Link>
-      {actif && lien.enfants && (
-        <ul className="mb-2 ml-6 mt-1 space-y-0.5 border-l border-white/15 pl-4">
+      </div>
+      {ouvert && lien.enfants && (
+        <ul id={`sous-menu-${lien.to.replace(/[^a-zA-Z0-9_-]/g, "-")}`} className="mb-2 ml-6 mt-1 space-y-0.5 border-l border-white/15 pl-4">
           {lien.enfants.map((enfant) => {
             const enfantActif = pathname === enfant.to;
             return (

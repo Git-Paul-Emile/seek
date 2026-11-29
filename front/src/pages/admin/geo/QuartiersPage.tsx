@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Loader2, Pencil, Plus, Trash2 } from "lucide-react";
+import { Building2, Globe2, Loader2, MapPin, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useAllPaysAdmin, useAllRegionsAdmin, useAllVillesAdmin, useAllQuartiersAdmin, useCreateQuartier, useUpdateQuartier, useDeleteQuartier } from "@/hooks/useGeo";
 import type { Pays, Quartier } from "@/api/geo";
@@ -8,6 +8,7 @@ import ConfirmModal from "@/components/ui/ConfirmModal";
 import { FormField } from "@/components/ui/FormField";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/NativeSelect";
+import { SearchField } from "@/components/home/HomeSearchForm";
 import { SheetDialog } from "@/components/ui/SheetDialog";
 import { EnTeteAdmin, LigneChargement, LigneMessage, Tableau, Td, TeteTableau, Th, Tr } from "@/components/admin/table/Tableau";
 import { messageErreurApi } from "@/lib/erreurApi";
@@ -167,36 +168,39 @@ export default function QuartiersPage() {
         }
       />
 
-      <div className="mb-4 grid gap-3 sm:flex">
-        <NativeSelect
-          aria-label="Filtrer par pays"
-          value={filtrePays}
-          onChange={(event) => {
-            setFiltrePays(event.target.value);
-            setFiltreRegion("");
-            setFiltreVille("");
-          }}
-          className="w-full sm:w-56"
-        >
-          <option value="">Pays : tous</option>
-          {paysList.map((pays) => (
-            <option key={pays.id} value={pays.id}>
-              Pays : {pays.nom}
-            </option>
-          ))}
-        </NativeSelect>
-        <NativeSelect aria-label="Filtrer par région" value={filtreRegion} onChange={(event) => { setFiltreRegion(event.target.value); setFiltreVille(""); }} disabled={!filtrePays} className="w-full sm:w-56">
-          <option value="">{filtrePays ? "Régions : toutes" : "Région : choisissez un pays"}</option>
-          {regionsFiltre.map((region) => <option key={region.id} value={region.id}>Région : {region.nom}</option>)}
-        </NativeSelect>
-        <NativeSelect aria-label="Filtrer par ville" value={filtreVille} onChange={(event) => setFiltreVille(event.target.value)} disabled={!filtreRegion} className="w-full sm:w-56">
-          <option value="">{filtreRegion ? "Villes : toutes" : "Ville : choisissez une région"}</option>
-          {villesFiltre.map((ville) => (
-            <option key={ville.id} value={ville.id}>
-              Ville : {ville.nom}
-            </option>
-          ))}
-        </NativeSelect>
+      <div className="mb-4 flex flex-wrap gap-2">
+        <div className="w-full rounded-control border border-filet bg-white sm:w-60">
+          <SearchField
+            label="Pays"
+            icon={Globe2}
+            value={filtrePays}
+            onChange={(value) => { setFiltrePays(value); setFiltreRegion(""); setFiltreVille(""); }}
+            placeholder="Tous les pays"
+            options={paysList.map((pays) => ({ value: pays.id, label: pays.nom }))}
+          />
+        </div>
+        <div className="w-full rounded-control border border-filet bg-white sm:w-60">
+          <SearchField
+            label="Région"
+            icon={MapPin}
+            value={filtreRegion}
+            onChange={(value) => { setFiltreRegion(value); setFiltreVille(""); }}
+            placeholder={filtrePays ? "Toutes les régions" : "Choisissez un pays"}
+            options={regionsFiltre.map((region) => ({ value: region.id, label: region.nom }))}
+            disabled={!filtrePays}
+          />
+        </div>
+        <div className="w-full rounded-control border border-filet bg-white sm:w-60">
+          <SearchField
+            label="Ville"
+            icon={Building2}
+            value={filtreVille}
+            onChange={setFiltreVille}
+            placeholder={filtreRegion ? "Toutes les villes" : "Choisissez une région"}
+            options={villesFiltre.map((ville) => ({ value: ville.id, label: ville.nom }))}
+            disabled={!filtreRegion}
+          />
+        </div>
       </div>
 
       <Tableau label="Quartiers">

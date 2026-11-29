@@ -31,7 +31,6 @@ import {
   Send,
   Sofa,
   Trash2,
-  UploadCloud,
   UserPlus,
   X,
 } from "lucide-react";
@@ -61,7 +60,7 @@ import PremiumPayment from "@/components/owner/PremiumPayment";
 import { generateQuittancePDF } from "@/lib/generateQuittance";
 import { useEnvoyerRappel } from "@/hooks/useQuittance";
 import { useOwnerAuth } from "@/context/OwnerAuthContext";
-import { useDocumentsBien, useUploadDocumentBien, useDeleteDocumentBien } from "@/hooks/useDocumentBien";
+import { useDocumentsBien, useDeleteDocumentBien } from "@/hooks/useDocumentBien";
 import { useStatsFavorisBien } from "@/hooks/useBien";
 import { formatDateLongue } from "@/lib/dates";
 import { messageErreurApi } from "@/lib/erreurApi";
@@ -197,28 +196,8 @@ const DOC_TYPES = [
 
 function DocumentsBienSection({ bienId }: { bienId: string }) {
   const { data: documents = [], isLoading } = useDocumentsBien(bienId);
-  const upload = useUploadDocumentBien(bienId);
   const remove = useDeleteDocumentBien(bienId);
-  const [docType, setDocType] = useState("ACTE_PROPRIETE");
   const [aSupprimer, setASupprimer] = useState<{ id: string; nom: string } | null>(null);
-
-  const handleFile = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (file.type !== "application/pdf") {
-      toast.error("Choisissez un fichier PDF : les autres formats ne sont pas acceptés.");
-      e.target.value = "";
-      return;
-    }
-    upload.mutate(
-      { file, type: docType },
-      {
-        onSuccess: () => toast.success("Document ajouté"),
-        onError: (error) => toast.error(messageErreurApi(error, "Le document n'a pas pu être ajouté. Réessayez.")),
-      },
-    );
-    e.target.value = "";
-  };
 
   const supprimer = () => {
     if (!aSupprimer) return;
@@ -236,7 +215,7 @@ function DocumentsBienSection({ bienId }: { bienId: string }) {
       {isLoading ? (
         <Loader2 aria-label="Chargement" className="mx-auto size-5 animate-spin text-baobab" />
       ) : documents.length === 0 ? (
-        <p className="text-body-m text-texte2">Aucun document pour l'instant. Ajoutez l'acte de propriété ou le plan au format PDF.</p>
+        <p className="text-body-m text-texte2">Aucun document joint à ce bien.</p>
       ) : (
         <ul className="divide-y divide-filet">
           {documents.map((doc) => (
@@ -258,28 +237,6 @@ function DocumentsBienSection({ bienId }: { bienId: string }) {
           ))}
         </ul>
       )}
-
-      <div className="mt-4 space-y-3 border-t border-filet pt-4">
-        <FormField label="Type de document">
-          <NativeSelect value={docType} onChange={(e) => setDocType(e.target.value)}>
-            {DOC_TYPES.map((t) => (
-              <option key={t.value} value={t.value}>
-                {t.label}
-              </option>
-            ))}
-          </NativeSelect>
-        </FormField>
-        <label
-          className={cn(
-            "flex h-12 cursor-pointer items-center justify-center gap-2 rounded-control border border-dashed border-bord-champ text-body-m font-semibold text-baobab transition-colors duration-hover hover:bg-baobab-100 focus-within:outline focus-within:outline-2 focus-within:outline-ring",
-            upload.isPending && "pointer-events-none text-texte2",
-          )}
-        >
-          <input type="file" accept="application/pdf" onChange={handleFile} className="sr-only" disabled={upload.isPending} />
-          {upload.isPending ? <Loader2 aria-hidden className="size-5 animate-spin" /> : <UploadCloud aria-hidden className="size-5" />}
-          {upload.isPending ? "Envoi en cours" : "Ajouter un PDF"}
-        </label>
-      </div>
 
       <ConfirmModal
         open={Boolean(aSupprimer)}
