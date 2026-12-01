@@ -122,12 +122,14 @@ export default function AnnonceDetail() {
             <div className="space-y-6">
               <ProprietaireCard bien={bien} onSignaler={() => setSignalementOuvert(true)} />
             </div>
-            <AnnonceContactForm bien={bien} />
           </div>
         </div>
         <aside className="hidden lg:block">
           <div className="sticky top-28">
             <ContactCard bien={bien} contact={contact} />
+          </div>
+          <div className="sticky top-[26rem]">
+            <AnnonceContactForm bien={bien} />
           </div>
         </aside>
       </div>
