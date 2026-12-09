@@ -24,6 +24,7 @@ import {
   envoyerConfirmationEspecesProprietaire,
 } from "./notification.service.js";
 import { getConfig } from "./configMonetisation.service.js";
+import { getPaymentGateway } from "./payment/index.js";
 import { emitTransactionStatus, emitBadgeUpdate, fetchAndEmitStatsGlobales, emitBailUpdated, emitBienUpdated } from "./socket.service.js";
 
 // ─── Génération de l'échéancier ───────────────────────────────────────────────
@@ -980,7 +981,7 @@ export const payerEcheancesLocataire = async (
   const paiementEnLigneEnCours = await prisma.transaction.findFirst({
     where: {
       echeanceId: { in: ids },
-      provider: "SASPay",
+      provider: getPaymentGateway().providerName,
       statut: "EN_ATTENTE",
     },
     select: { id: true },
@@ -1195,7 +1196,7 @@ export const enregistrerPaiementEspeces = async (
   const paiementEnLigneEnCours = await prisma.transaction.findFirst({
     where: {
       echeanceId: { in: ids },
-      provider: "SASPay",
+      provider: getPaymentGateway().providerName,
       statut: "EN_ATTENTE",
     },
     select: { id: true },

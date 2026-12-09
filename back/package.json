@@ -17,7 +17,8 @@
     "migrate": "npx prisma migrate dev",
     "seed": "tsx prisma/seed.ts",
     "seed:geographie": "tsx prisma/seed-geographie.ts",
-    "seed:temoignage": "tsx prisma/seed-temoignage.ts"
+    "seed:temoignage": "tsx prisma/seed-temoignage.ts",
+    "saspay:verifier": "tsx scripts/verifier-saspay.ts"
   },
   "keywords": [],
   "author": "",

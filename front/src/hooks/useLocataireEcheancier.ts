@@ -8,11 +8,12 @@ import {
 } from "@/api/locataireAuth";
 import { initierPaiementLocataireApi } from "@/api/quittance";
 
-export const useLocataireEcheancier = (enabled: boolean) =>
+export const useLocataireEcheancier = (enabled: boolean, refetchInterval: number | false = false) =>
   useQuery({
     queryKey: ["locataire-echeancier"],
     queryFn: getLocataireEcheancierApi,
     enabled,
+    refetchInterval,
   });
 
 export const usePayerEcheancesLocataire = () => {

@@ -9,6 +9,7 @@ import { SearchField } from "@/components/home/HomeSearchForm";
 import Pagination from "@/components/ui/Pagination";
 import { SheetDialog } from "@/components/ui/SheetDialog";
 import { StatusBadge, type StatusTone } from "@/components/ui/StatusBadge";
+import { Switch } from "@/components/ui/Switch";
 import { KpiCard } from "@/components/owner/dashboard/KpiCard";
 import { EvolutionMensuelle } from "@/components/charts/EvolutionMensuelle";
 import {
@@ -46,6 +47,17 @@ const STATUT_TRANSACTION: Record<string, { label: string; tone: StatusTone }> = 
 };
 
 const statutDe = (statut: string) => STATUT_TRANSACTION[statut] ?? { label: statut, tone: "neutre" as const };
+
+// Libellés des anomalies posées par la confirmation des paiements en ligne (back : paiementConfirmation.service.ts).
+const ANOMALIE_LABELS: Record<string, string> = {
+  DEVISE_INCOHERENTE: "Devise différente de celle attendue",
+  MONTANT_INCOHERENT: "Montant payé inférieur au montant attendu",
+  MONTANT_NON_VERIFIABLE: "Montant non vérifiable auprès du prestataire",
+  ECHEANCE_DEJA_SOLDEE: "Échéance déjà soldée : remboursement à prévoir",
+  METADONNEES_INVALIDES: "Transaction incomplète : traitement manuel",
+  ANNONCE_INTROUVABLE: "Annonce introuvable : activer ou rembourser",
+  AUCUNE_PLACE_DISPONIBLE: "Plus de place libre : activer ou rembourser",
+};
 const date = (valeur: string) => format(new Date(valeur), "dd/MM/yyyy");
 
 function exporterCsv(transactions: Transaction[]) {
@@ -123,6 +135,12 @@ function DetailTransaction({ transaction, onClose }: { transaction: Transaction;
           </LigneDetail>
         )}
         {transaction.metadata?.formuleNom && <LigneDetail libelle="Formule premium">{transaction.metadata.formuleNom}</LigneDetail>}
+        {transaction.metadata?.anomalie && (
+          <LigneDetail libelle="Anomalie">
+            <span className="block font-semibold">{ANOMALIE_LABELS[transaction.metadata.anomalie.code] ?? transaction.metadata.anomalie.code}</span>
+            <span className="block text-texte2">{transaction.metadata.anomalie.detail}</span>
+          </LigneDetail>
+        )}
         {transaction.note && <LigneDetail libelle="Note">{transaction.note}</LigneDetail>}
         <LigneDetail libelle="Identifiant">
           <span className="font-mono text-ref text-texte2">{transaction.id}</span>
@@ -138,6 +156,7 @@ export default function TransactionsAdmin() {
   const [statut, setStatut] = useState("");
   const [recherche, setRecherche] = useState("");
   const [rechercheEnvoyee, setRechercheEnvoyee] = useState("");
+  const [anomaliesSeulement, setAnomaliesSeulement] = useState(false);
   const [detail, setDetail] = useState<Transaction | null>(null);
 
   // La requête part 300 ms après la dernière frappe, et la liste repart de la page 1.
@@ -157,6 +176,7 @@ export default function TransactionsAdmin() {
     type: type || undefined,
     statut: statut || undefined,
     search: rechercheEnvoyee || undefined,
+    anomalie: anomaliesSeulement || undefined,
   });
   const { data: stats } = useAdminStatsTransactions();
 
@@ -188,7 +208,7 @@ export default function TransactionsAdmin() {
 
       {stats?.par12Mois && stats.par12Mois.some(({ montant }) => montant > 0) && <Tendance mois={stats.par12Mois} />}
 
-      <div className="grid gap-3 lg:grid-cols-[1fr_auto_auto]">
+      <div className="grid gap-3 lg:grid-cols-[1fr_auto_auto_auto]">
         <RechercheAdmin label="Rechercher une transaction" placeholder="Référence ou téléphone" value={recherche} onChange={setRecherche} />
         <div className="w-full rounded-control border border-filet bg-white lg:w-60">
           <SearchField
@@ -220,6 +240,15 @@ export default function TransactionsAdmin() {
           ]}
           />
         </div>
+        <Switch
+          label="Anomalies uniquement"
+          checked={anomaliesSeulement}
+          onChange={(valeur) => {
+            setAnomaliesSeulement(valeur);
+            setPage(1);
+          }}
+          className="text-body-m"
+        />
       </div>
 
       <Tableau label="Transactions">
@@ -252,6 +281,11 @@ export default function TransactionsAdmin() {
                   </Td>
                   <Td>
                     <StatusBadge tone={statutLigne.tone}>{statutLigne.label}</StatusBadge>
+                    {transaction.metadata?.anomalie && (
+                      <StatusBadge tone="alerte" size="sm" className="mt-1 block font-semibold">
+                        Anomalie
+                      </StatusBadge>
+                    )}
                   </Td>
                   <Td>
                     {transaction.proprietaire && (

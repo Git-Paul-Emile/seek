@@ -57,3 +57,5 @@ export const FORMULES_PREMIUM: FormulePremium[] = [
   },
 ];
 
+/** Nombre maximal d'annonces mises en avant simultanément sur la page d'accueil. */
+export const MAX_PLACES_MISE_EN_AVANT = 5;

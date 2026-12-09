@@ -3,9 +3,10 @@ import { AppError } from "../utils/AppError.js";
 import { StatusCodes } from "http-status-codes";
 import {
   FORMULES_PREMIUM,
+  MAX_PLACES_MISE_EN_AVANT,
   type FormulePremium,
 } from "../types/premium.types.js";
-import { createSasPayCheckoutSession, isSasPayConfigured } from "./sasPay.service.js";
+import { estPaiementEnLigneDisponible, ouvrirSessionPaiement } from "./paiementEnLigne.service.js";
 import { getFrontendBaseUrl } from "../config/external.js";
 
 /**
@@ -16,7 +17,7 @@ import { getFrontendBaseUrl } from "../config/external.js";
  * annonces boostées simultanément affichées sur la page d'accueil.
  */
 
-export const MAX_PLACES_MISE_EN_AVANT = 5;
+export { MAX_PLACES_MISE_EN_AVANT };
 
 // ─── Brique technique : places disponibles ─────────────────────────────────────
 
@@ -77,7 +78,7 @@ export const initierPaiementPremium = async (params: {
   proprietaireId: string;
   formuleId: string;
 }) => {
-  if (!isSasPayConfigured()) {
+  if (!estPaiementEnLigneDisponible()) {
     throw new AppError("Le paiement en ligne n'est pas configuré.", StatusCodes.SERVICE_UNAVAILABLE);
   }
 
@@ -105,85 +106,37 @@ export const initierPaiementPremium = async (params: {
   const formule = formules.find((item) => item.id === params.formuleId);
   if (!formule) throw new AppError("Formule premium invalide.", StatusCodes.BAD_REQUEST);
 
+  // Contrôle indicatif : la disponibilité est revérifiée sous verrou à la confirmation du paiement.
   const places = await getPlacesDisponibles();
   if (places.placesDisponibles === 0) {
     throw new AppError("Aucune place de mise en avant n'est disponible actuellement.", StatusCodes.CONFLICT);
   }
 
-  const pending = await prisma.transaction.findFirst({
-    where: {
+  const session = await ouvrirSessionPaiement({
+    critere: { types: ["PAIEMENT_PREMIUM"], proprietaireId: params.proprietaireId, bienId: bien.id },
+    estReutilisable: (enAttente) => enAttente.metadata.formule_id === formule.id,
+    transaction: {
       proprietaireId: params.proprietaireId,
-      bienId: params.bienId,
+      bienId: bien.id,
       type: "PAIEMENT_PREMIUM",
-      provider: "SASPay",
-      statut: "EN_ATTENTE",
-    },
-    orderBy: { dateInitiation: "desc" },
-  });
-  const pendingMetadata = pending?.metadata && typeof pending.metadata === "object"
-    ? pending.metadata as Record<string, unknown>
-    : null;
-  const existingUrl = pendingMetadata?.formule_id === formule.id && typeof pendingMetadata.checkout_url === "string"
-    ? pendingMetadata.checkout_url
-    : null;
-  if (pending && existingUrl) return { transactionId: pending.id, checkoutUrl: existingUrl };
-  if (pending) {
-    throw new AppError("Un paiement de mise en avant est déjà en cours pour cette annonce.", StatusCodes.CONFLICT);
-  }
-
-  const transaction = await prisma.transaction.create({
-    data: {
-      proprietaireId: params.proprietaireId,
-      bienId: params.bienId,
-      type: "PAIEMENT_PREMIUM",
-      statut: "EN_ATTENTE",
       montant: formule.prix,
       devise: "XOF",
-      modePaiement: "SASPay",
-      provider: "SASPay",
       note: `Mise en avant : ${formule.nom}`,
       metadata: {
-        seek_transaction_id: "",
         formule_id: formule.id,
         formule_nom: formule.nom,
         duree_jours: formule.dureeJours,
       },
     },
+    checkout: {
+      customer: { email: proprietaire.email, name: `${proprietaire.prenom} ${proprietaire.nom}`, phone: proprietaire.telephone },
+      description: `Mise en avant de l'annonce ${bien.titre ?? bien.id}`,
+      kind: "premium",
+      construireReturnUrl: (transactionId) => `${getFrontendBaseUrl()}/owner/biens/${bien.id}?paiement=${transactionId}`,
+    },
   });
 
-  try {
-    const session = await createSasPayCheckoutSession({
-      amount: formule.prix,
-      email: proprietaire.email,
-      name: `${proprietaire.prenom} ${proprietaire.nom}`,
-      phone: proprietaire.telephone,
-      description: `Mise en avant de l'annonce ${bien.titre ?? bien.id}`,
-      returnUrl: `${getFrontendBaseUrl()}/owner/biens/${bien.id}?paiement=${transaction.id}`,
-      metadata: {
-        seek_transaction_id: transaction.id,
-        seek_payment_type: "premium",
-      },
-    });
-
-    await prisma.transaction.update({
-      where: { id: transaction.id },
-      data: {
-        transactionId: session.id,
-        metadata: {
-          seek_transaction_id: transaction.id,
-          formule_id: formule.id,
-          formule_nom: formule.nom,
-          duree_jours: formule.dureeJours,
-          checkout_url: session.checkoutUrl,
-        },
-      },
-    });
-
-    return { transactionId: transaction.id, checkoutUrl: session.checkoutUrl };
-  } catch (error) {
-    await prisma.transaction.update({ where: { id: transaction.id }, data: { statut: "ECHEC" } });
-    throw error;
-  }
+  return { transactionId: session.transactionId, checkoutUrl: session.checkoutUrl };
 };
 
 // ─── Admin CRUD FormulePremium ────────────────────────────────────────────────

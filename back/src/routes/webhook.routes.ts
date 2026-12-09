@@ -1,6 +1,6 @@
 import { Router, type Request, type Response } from "express";
-import { isValidSasPayWebhook } from "../services/sasPay.service.js";
-import { traiterWebhookSasPay } from "../services/sasPayWebhook.service.js";
+import { getPaymentGateway } from "../services/payment/index.js";
+import { traiterEvenementPaiement } from "../services/paiementConfirmation.service.js";
 import { verificationService } from "../services/verification.service.js";
 import { verifierWebhookDidit } from "../services/didit.service.js";
 
@@ -39,29 +39,20 @@ router.post("/didit", async (req: Request, res: Response): Promise<void> => {
   }
 });
 
+// L'URL /saspay est celle déclarée dans le tableau de bord du fournisseur : ne pas la renommer.
 router.post("/saspay", async (req: Request, res: Response): Promise<void> => {
   const rawBody = Buffer.isBuffer(req.body) ? req.body : null;
-  const secret = process.env.SASPAY_WEBHOOK_SECRET?.trim();
-  const signature = req.header("X-Webhook-Signature");
-  const timestamp = req.header("X-Webhook-Timestamp");
-
-  if (!rawBody || !secret || !isValidSasPayWebhook(rawBody, signature, timestamp, secret)) {
+  const event = rawBody ? getPaymentGateway().parseWebhook(rawBody, (name) => req.header(name)) : null;
+  if (!event) {
     res.status(401).json({ status: "fail", message: "Signature webhook invalide." });
     return;
   }
 
-  let body: unknown;
   try {
-    body = JSON.parse(rawBody.toString("utf8")) as unknown;
-  } catch {
-    res.status(400).json({ status: "fail", message: "Contenu webhook invalide." });
-    return;
-  }
-
-  try {
-    await traiterWebhookSasPay(body);
+    await traiterEvenementPaiement(event);
     res.status(200).json({ status: "success" });
-  } catch {
+  } catch (error) {
+    console.error(JSON.stringify({ evenement: "paiement.webhook_echec", erreur: error instanceof Error ? error.message : "inconnue" }));
     // Une réponse non-2xx permet au fournisseur de réessayer si la vérification échoue.
     res.status(503).json({ status: "fail", message: "Le paiement sera revérifié à la prochaine livraison du webhook." });
   }

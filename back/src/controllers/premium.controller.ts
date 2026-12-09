@@ -4,13 +4,13 @@ import * as PremiumService from "../services/premium.service.js";
 import { jsonResponse } from "../utils/responseApi.js";
 import { AppError } from "../utils/AppError.js";
 import { z } from "zod";
-import { isSasPayConfigured } from "../services/sasPay.service.js";
+import { getMoyensPaiementEnLigne } from "../services/paiementEnLigne.service.js";
 
 // ─── Récupérer les formules premium disponibles ─────────────────────────────────
 
 export const getFormulesPremium = async (_req: Request, res: Response): Promise<void> => {
   const formules = await PremiumService.getFormulesPremium();
-  const disponible = isSasPayConfigured();
+  const moyenPaiement = getMoyensPaiementEnLigne();
 
   res.status(StatusCodes.OK).json(
     jsonResponse({
@@ -18,8 +18,8 @@ export const getFormulesPremium = async (_req: Request, res: Response): Promise<
       message: "Formules premium récupérées",
       data: {
         formules,
-        moyenPaiement: disponible ? [{ id: "saspay", nom: "SASPay", description: "Mobile Money via une page de paiement sécurisée" }] : [],
-        paiementDisponible: disponible,
+        moyenPaiement,
+        paiementDisponible: moyenPaiement.length > 0,
       },
     })
   );
@@ -74,14 +74,12 @@ export const payerEtActiverPremium = async (req: Request, res: Response): Promis
     formuleId: parsed.data.formuleId,
   });
   res.status(StatusCodes.CREATED).json(
-    jsonResponse({ status: "success", message: "Session SASPay créée", data: resultat })
+    jsonResponse({ status: "success", message: "Session de paiement créée", data: resultat })
   );
 };
 
 export const getMoyensPaiement = async (_req: Request, res: Response): Promise<void> => {
-  const moyens = isSasPayConfigured()
-    ? [{ id: "saspay", nom: "SASPay", description: "Mobile Money via une page de paiement sécurisée" }]
-    : [];
+  const moyens = getMoyensPaiementEnLigne();
   res.status(StatusCodes.OK).json(
     jsonResponse({
       status: "success",

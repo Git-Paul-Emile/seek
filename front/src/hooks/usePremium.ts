@@ -39,11 +39,12 @@ export const usePlacesDisponibles = () => {
 /**
  * Hook pour récupérer le statut de mise en avant d'un bien
  */
-export const usePromotionStatus = (bienId: string) => {
+export const usePromotionStatus = (bienId: string, refetchInterval: number | false = false) => {
   return useQuery({
     queryKey: ["promotion-status", bienId],
     queryFn: () => getPromotionStatus(bienId),
     enabled: !!bienId,
+    refetchInterval,
   });
 };
 
@@ -167,6 +168,7 @@ export const useAdminHistoriqueTransactions = (params?: {
   dateDebut?: string;
   dateFin?: string;
   search?: string;
+  anomalie?: boolean;
 }) =>
   useQuery({
     queryKey: ["admin-historique-transactions", params],

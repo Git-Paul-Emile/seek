@@ -9,6 +9,12 @@ const api = axios.create({
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
+export interface AnomaliePaiement {
+  code: string;
+  detail: string;
+  date: string;
+}
+
 export interface Transaction {
   id: string;
   proprietaireId: string;
@@ -31,6 +37,8 @@ export interface Transaction {
     formuleId?: string;
     formuleNom?: string;
     dureeJours?: number;
+    /** Écart détecté à la confirmation d'un paiement en ligne, à traiter par un administrateur. */
+    anomalie?: AnomaliePaiement;
   };
   bien?: {
     id: string;
@@ -105,6 +113,7 @@ export const getAdminHistoriqueTransactions = (params?: {
   dateDebut?: string;
   dateFin?: string;
   search?: string;
+  anomalie?: boolean;
 }): Promise<{ data: Transaction[]; pagination: { page: number; limit: number; total: number; totalPages: number } }> =>
   api
     .get<{ data: { data: Transaction[]; pagination: { page: number; limit: number; total: number; totalPages: number } } }>("/admin", { params })

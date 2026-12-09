@@ -4,6 +4,7 @@ import { verificationService } from "../services/verification.service.js";
 import { controllerWrapper } from "../utils/ControllerWrapper.js";
 import { uploadImage } from "../services/cloudinary.service.js";
 import { uploadImageMiddleware } from "../middlewares/upload.middleware.js";
+import { limiteurStrict } from "../middlewares/rateLimiter.middleware.js";
 
 const router = Router();
 
@@ -51,6 +52,7 @@ router.get(
 router.post(
   "/didit/session",
   authenticateOwner,
+  limiteurStrict,
   controllerWrapper(async (req, res) => {
     const session = await verificationService.startDiditVerification(
       req.owner!.id,

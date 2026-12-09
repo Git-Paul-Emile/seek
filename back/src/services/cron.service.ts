@@ -2,6 +2,7 @@ import cron from "node-cron";
 import { prisma } from "../config/database.js";
 import { envoyerRappelLoyer, envoyerNotification } from "./notification.service.js";
 import { emitBailUpdated } from "./socket.service.js";
+import { reconcilierSessionsEnAttente } from "./paiementConfirmation.service.js";
 
 export const initCronJobs = () => {
   // Planification quotidienne à 08:00
@@ -213,6 +214,18 @@ export const initCronJobs = () => {
       console.log(`[CRON] Fin mises en avant : ${biens.length} notif(s) envoyée(s).`);
     } catch (err) {
       console.error("[CRON] Erreur notif fin mise en avant :", err);
+    }
+  });
+
+  // Toutes les 5 minutes : réconciliation des paiements en ligne en attente (webhooks perdus, sessions expirées)
+  cron.schedule("*/5 * * * *", async () => {
+    try {
+      const bilan = await reconcilierSessionsEnAttente();
+      if (bilan.confirmees + bilan.annulees + bilan.erreurs > 0) {
+        console.log(`[CRON] Paiements en ligne : ${bilan.confirmees} confirmé(s), ${bilan.annulees} annulé(s), ${bilan.erreurs} erreur(s).`);
+      }
+    } catch (err) {
+      console.error("[CRON] Erreur réconciliation des paiements en ligne :", err);
     }
   });
 

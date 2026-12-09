@@ -2,8 +2,12 @@ import { prisma } from "../config/database.js";
 import { AppError } from "../utils/AppError.js";
 import { getFrontendBaseUrl } from "../config/external.js";
 import { createDiditSession, type DiditWebhookEvent } from "./didit.service.js";
+
 import { emitVerificationSubmitted } from "./socket.service.js";
 import { envoyerNotification } from "./notification.service.js";
+
+/** Statuts Didit pendant lesquels une décision est attendue sur la session en cours. */
+const STATUTS_DIDIT_EN_EXAMEN = new Set(["In Review", "Resubmitted"]);
 
 export interface VerificationStatus {
   proprietaireId: string;
@@ -197,10 +201,17 @@ export const verificationService = {
       throw new AppError("Votre accord est requis pour démarrer la vérification Didit", 400);
     }
 
-    const proprietaire = await prisma.proprietaire.findUnique({ where: { id: proprietaireId } });
+    const proprietaire = await prisma.proprietaire.findUnique({
+      where: { id: proprietaireId },
+      include: { verification: { select: { diditStatus: true } } },
+    });
     if (!proprietaire) throw new AppError("Propriétaire non trouvé", 404);
     if (proprietaire.statutVerification === "VERIFIED") {
       throw new AppError("Votre compte est déjà vérifié", 400);
+    }
+    // Relancer remplacerait la session examinée : sa décision serait perdue.
+    if (proprietaire.verification?.diditStatus && STATUTS_DIDIT_EN_EXAMEN.has(proprietaire.verification.diditStatus)) {
+      throw new AppError("Votre vérification est en cours d'examen. Vous serez notifié dès la décision.", 409);
     }
 
     const session = await createDiditSession(

@@ -1,6 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { useSearchParams } from "react-router-dom";
-import { toast } from "sonner";
+import { useState, type ReactNode } from "react";
 import { Hourglass, Loader2, Smartphone, TriangleAlert } from "lucide-react";
 import {
   usePromotionStatus,
@@ -11,6 +9,7 @@ import {
   type FormulePremium,
 } from "@/hooks/usePremium";
 import { useOwnerAuth } from "@/context/OwnerAuthContext";
+import { useSuiviRetourPaiement } from "@/hooks/useSuiviRetourPaiement";
 import { Button } from "@/components/ui/button";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import { SheetDialog } from "@/components/ui/SheetDialog";
@@ -56,26 +55,20 @@ function TuileChoix({
 }
 
 export default function PremiumPayment({ bienId, bienTitre, onSuccess }: PremiumPaymentProps) {
-  const [searchParams, setSearchParams] = useSearchParams();
   const [modalType, setModalType] = useState<ModalType>(null);
   const [selectedFormule, setSelectedFormule] = useState<FormulePremium | null>(null);
   const [selectedPaiement, setSelectedPaiement] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const { data: formulesData, isLoading: loadingFormules } = useFormulesPremium();
-  const { data: status, isLoading: loadingStatus } = usePromotionStatus(bienId);
+  const intervalleSuivi = useSuiviRetourPaiement(
+    "Paiement transmis. La mise en avant sera activée dès sa confirmation : cette page se met à jour automatiquement.",
+  );
+  const { data: status, isLoading: loadingStatus } = usePromotionStatus(bienId, intervalleSuivi);
   const { data: places } = usePlacesDisponibles();
   const payerMutation = usePayerPremium();
   const arreterMutation = useArreterPremium();
   const { owner } = useOwnerAuth();
-
-  useEffect(() => {
-    if (!searchParams.has("paiement")) return;
-    toast.info("SASPay a reçu le paiement. La mise en avant sera activée après vérification.");
-    const nettoye = new URLSearchParams(searchParams);
-    nettoye.delete("paiement");
-    setSearchParams(nettoye, { replace: true });
-  }, [searchParams, setSearchParams]);
 
   const formules = formulesData?.formules || [];
   const moyensPaiement = formulesData?.moyenPaiement || [];

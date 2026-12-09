@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { useState } from "react";
+import { Link } from "react-router-dom";
 import { Archive, Check, ChevronDown, Download, Eye, Loader2, Smartphone } from "lucide-react";
 import { toast } from "sonner";
 import { useConfirmerPaiementEspeces } from "@/hooks/useBail";
 import { useLocataireAuth } from "@/context/LocataireAuthContext";
 import { useInitierPaiementMobileMoney, useLocataireEcheancier } from "@/hooks/useLocataireEcheancier";
+import { useSuiviRetourPaiement } from "@/hooks/useSuiviRetourPaiement";
 import type { Echeance, StatutPaiement } from "@/api/bail";
 import LocatairePayModal from "@/components/locataire/LocatairePayModal";
 import { useQuittancesTelechargement } from "@/components/locataire/useQuittancesTelechargement";
@@ -69,22 +70,16 @@ function detailEcheance(echeance: Echeance) {
 export default function PaiementsLocatairePage() {
   const { locataire } = useLocataireAuth();
   const bail = trouverBailEnCours(locataire?.bails);
-  const { data: echeancierBrut = [], isLoading } = useLocataireEcheancier(Boolean(bail));
+  const intervalleSuivi = useSuiviRetourPaiement(
+    "Paiement transmis. Sa confirmation peut prendre quelques instants : cette page se met à jour automatiquement.",
+  );
+  const { data: echeancierBrut = [], isLoading } = useLocataireEcheancier(Boolean(bail), intervalleSuivi);
   const quittances = useQuittancesTelechargement();
   const confirmerEspeces = useConfirmerPaiementEspeces();
   const payerMobileMoney = useInitierPaiementMobileMoney();
 
   const [filtre, setFiltre] = useState<Filtre>("TOUT");
   const [declarer, setDeclarer] = useState(false);
-  const [searchParams, setSearchParams] = useSearchParams();
-
-  useEffect(() => {
-    if (!searchParams.has("paiement")) return;
-    toast.info("SASPay a reçu votre paiement. L'échéance sera soldée après confirmation de réception par le propriétaire.");
-    const nettoye = new URLSearchParams(searchParams);
-    nettoye.delete("paiement");
-    setSearchParams(nettoye, { replace: true });
-  }, [searchParams, setSearchParams]);
 
   if (isLoading) return <SkDetailSections sections={3} />;
 

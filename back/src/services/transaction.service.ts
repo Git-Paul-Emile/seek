@@ -183,7 +183,7 @@ export const getTransactionById = async (
 
 export const getAdminHistoriqueTransactions = async (
   options: PaginationOptions = {},
-  filters?: { type?: string; statut?: string; proprietaireId?: string; dateDebut?: Date; dateFin?: Date; search?: string }
+  filters?: { type?: string; statut?: string; proprietaireId?: string; dateDebut?: Date; dateFin?: Date; search?: string; avecAnomalie?: boolean }
 ): Promise<PaginatedResult<any>> => {
   const page = Math.max(1, options.page || 1);
   const limit = Math.min(100, Math.max(1, options.limit || 20));
@@ -193,6 +193,8 @@ export const getAdminHistoriqueTransactions = async (
   if (filters?.type) where.type = filters.type;
   if (filters?.statut) where.statut = filters.statut;
   if (filters?.proprietaireId) where.proprietaireId = filters.proprietaireId;
+  // Anomalies enregistrées par la confirmation des paiements en ligne (metadata.anomalie.code).
+  if (filters?.avecAnomalie) where.metadata = { path: ["anomalie", "code"], string_contains: "" };
   if (filters?.dateDebut || filters?.dateFin) {
     where.dateInitiation = {};
     if (filters?.dateDebut) where.dateInitiation.gte = filters.dateDebut;
