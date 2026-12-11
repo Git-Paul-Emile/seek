@@ -109,7 +109,7 @@ export interface ConfirmationPaiement {
 export interface PaiementTransactionScope {
   /** Passe la transaction en CONFIRME si son statut est accepté. Retourne false si un autre traitement l'a déjà fait. */
   reclamerConfirmation(confirmation: ConfirmationPaiement): Promise<boolean>;
-  /** Retourne false si l'échéance est déjà soldée ou annulée. */
+  /** Retourne false si l'échéance est déjà soldée, annulée, ou réglée en attente de confirmation. */
   marquerEcheancePayeeEnLigne(params: { echeanceId: string; paymentId: string; modePaiement: string; date: Date }): Promise<boolean>;
   creerMessageProprietaire(message: MessageInterneProprietaire): Promise<void>;
   creerMessageLocataire(message: MessageInterneLocataire): Promise<void>;
@@ -126,9 +126,19 @@ export interface PaiementRepository {
   /** Transactions EN_ATTENTE ou ECHEC avec une session ouverte depuis date, candidates au rapprochement d'un paiement. */
   listerCandidatsRapprochement(provider: string, depuis: Date, limite: number): Promise<TransactionPaiement[]>;
   lierPaiement(id: string, paymentId: string): Promise<void>;
-  trouverEnAttente(critere: CritereTransactionEnAttente): Promise<TransactionPaiement | null>;
+  /**
+   * Sous verrou (clé de l'intention), retourne la transaction EN_ATTENTE de l'intention si elle existe,
+   * sinon en crée une. Deux demandes simultanées pour la même intention ne créent jamais deux transactions.
+   */
+  reserverIntention(
+    verrou: string,
+    critere: CritereTransactionEnAttente,
+    nouvelle: NouvelleTransactionPaiement,
+  ): Promise<{ existante: TransactionPaiement } | { creee: TransactionPaiement }>;
   listerEnAttenteInitieesAvant(provider: string, date: Date, limite: number): Promise<TransactionPaiement[]>;
-  creer(transaction: NouvelleTransactionPaiement): Promise<TransactionPaiement>;
+  listerEnAttentePourEcheances(provider: string, echeanceIds: string[]): Promise<TransactionPaiement[]>;
+  /** Garde la trace d'une tentative refusée sans clore la transaction : la session reste payable. */
+  noterTentativeEchouee(id: string, tentative: { paymentId: string; date: Date }): Promise<void>;
   enregistrerSession(id: string, session: { sessionId: string; checkoutUrl: string }): Promise<void>;
   /** Passe en ECHEC ou ANNULE uniquement depuis EN_ATTENTE. Retourne false si le statut avait déjà changé. */
   cloturerSiEnAttente(id: string, cloture: { statut: "ECHEC" | "ANNULE"; motif: string; paymentId?: string | null; date: Date }): Promise<boolean>;
@@ -188,7 +198,8 @@ const creerScope = (tx: Prisma.TransactionClient): PaiementTransactionScope => (
 
   async marquerEcheancePayeeEnLigne({ echeanceId, paymentId, modePaiement, date }) {
     const updated = await tx.echeancierLoyer.updateMany({
-      where: { id: echeanceId, statut: { notIn: ["PAYE", "ANNULE"] } },
+      // EN_ATTENTE_CONFIRMATION : déjà payée en ligne ou déclarée en espèces. Un nouveau paiement serait un doublon.
+      where: { id: echeanceId, statut: { notIn: ["PAYE", "ANNULE", "EN_ATTENTE_CONFIRMATION"] } },
       data: {
         statut: "EN_ATTENTE_CONFIRMATION",
         datePaiement: date,
@@ -284,23 +295,6 @@ export const paiementRepository: PaiementRepository = {
     await prisma.$transaction((tx) => ajouterMetadata(tx, id, { payment_id: paymentId }));
   },
 
-  async trouverEnAttente(critere) {
-    const row = await prisma.transaction.findFirst({
-      where: {
-        provider: critere.provider,
-        statut: "EN_ATTENTE",
-        type: { in: critere.types },
-        ...(critere.echeanceId ? { echeanceId: critere.echeanceId } : {}),
-        ...(critere.locataireId ? { locataireId: critere.locataireId } : {}),
-        ...(critere.bienId ? { bienId: critere.bienId } : {}),
-        ...(critere.proprietaireId ? { proprietaireId: critere.proprietaireId } : {}),
-      },
-      orderBy: { dateInitiation: "desc" },
-      select: transactionSelect,
-    });
-    return row ? toTransactionPaiement(row) : null;
-  },
-
   async listerEnAttenteInitieesAvant(provider, date, limite) {
     const rows = await prisma.transaction.findMany({
       where: { provider, statut: "EN_ATTENTE", dateInitiation: { lt: date } },
@@ -311,27 +305,60 @@ export const paiementRepository: PaiementRepository = {
     return rows.map(toTransactionPaiement);
   },
 
-  async creer(transaction) {
-    const row = await prisma.transaction.create({
-      data: {
-        proprietaireId: transaction.proprietaireId,
-        type: transaction.type,
-        statut: "EN_ATTENTE",
-        montant: transaction.montant,
-        devise: transaction.devise,
-        modePaiement: transaction.provider,
-        provider: transaction.provider,
-        bienId: transaction.bienId ?? null,
-        bailId: transaction.bailId ?? null,
-        echeanceId: transaction.echeanceId ?? null,
-        locataireId: transaction.locataireId ?? null,
-        dateEcheance: transaction.dateEcheance ?? null,
-        note: transaction.note ?? null,
-        metadata: toJson(transaction.metadata),
-      },
+  async reserverIntention(verrou, critere, nouvelle) {
+    return prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${verrou}))`;
+      const existante = await tx.transaction.findFirst({
+        where: {
+          provider: critere.provider,
+          statut: "EN_ATTENTE",
+          type: { in: critere.types },
+          ...(critere.echeanceId ? { echeanceId: critere.echeanceId } : {}),
+          ...(critere.locataireId ? { locataireId: critere.locataireId } : {}),
+          ...(critere.bienId ? { bienId: critere.bienId } : {}),
+          ...(critere.proprietaireId ? { proprietaireId: critere.proprietaireId } : {}),
+        },
+        orderBy: { dateInitiation: "desc" },
+        select: transactionSelect,
+      });
+      if (existante) return { existante: toTransactionPaiement(existante) };
+
+      const creee = await tx.transaction.create({
+        data: {
+          proprietaireId: nouvelle.proprietaireId,
+          type: nouvelle.type,
+          statut: "EN_ATTENTE",
+          montant: nouvelle.montant,
+          devise: nouvelle.devise,
+          modePaiement: nouvelle.provider,
+          provider: nouvelle.provider,
+          bienId: nouvelle.bienId ?? null,
+          bailId: nouvelle.bailId ?? null,
+          echeanceId: nouvelle.echeanceId ?? null,
+          locataireId: nouvelle.locataireId ?? null,
+          dateEcheance: nouvelle.dateEcheance ?? null,
+          note: nouvelle.note ?? null,
+          metadata: toJson(nouvelle.metadata),
+        },
+        select: transactionSelect,
+      });
+      return { creee: toTransactionPaiement(creee) };
+    });
+  },
+
+  async listerEnAttentePourEcheances(provider, echeanceIds) {
+    if (echeanceIds.length === 0) return [];
+    const rows = await prisma.transaction.findMany({
+      where: { provider, statut: "EN_ATTENTE", echeanceId: { in: echeanceIds } },
       select: transactionSelect,
     });
-    return toTransactionPaiement(row);
+    return rows.map(toTransactionPaiement);
+  },
+
+  async noterTentativeEchouee(id, tentative) {
+    await prisma.$transaction((tx) =>
+      ajouterMetadata(tx, id, { derniere_tentative_echouee: { payment_id: tentative.paymentId, date: tentative.date.toISOString() } }),
+    );
   },
 
   async enregistrerSession(id, session) {

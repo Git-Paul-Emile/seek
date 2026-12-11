@@ -1,6 +1,7 @@
-import { Server as SocketIOServer } from "socket.io";
+import { Server as SocketIOServer, type Socket } from "socket.io";
 import type { Server as HTTPServer } from "http";
 import { getAllowedFrontendOrigins } from "../config/external.js";
+import { identifierAdmin, identifierLocataire, identifierProprietaire } from "./socketAuth.service.js";
 
 let io: SocketIOServer | null = null;
 
@@ -99,6 +100,12 @@ export interface VerificationCountPayload {
   count: number;
 }
 
+/** Prévient le client que la room lui est refusée (jeton absent, expiré ou d'une autre personne). */
+const refuserRoom = (socket: Socket, room: string): void => {
+  console.warn(JSON.stringify({ evenement: "socket.room_refusee", room, socketId: socket.id }));
+  socket.emit("room:refusee", { room });
+};
+
 /**
  * Initialise le serveur WebSocket
  */
@@ -118,7 +125,11 @@ export const initializeWebSocket = (httpServer: HTTPServer): SocketIOServer => {
     console.log(`✅ Client connecté: ${socket.id}`);
 
     // Room pour les propriétaires (identifiés par leur ID)
-    socket.on("join:owner", (proprietaireId: string) => {
+    socket.on("join:owner", (proprietaireId: unknown) => {
+      if (typeof proprietaireId !== "string" || identifierProprietaire(socket) !== proprietaireId) {
+        refuserRoom(socket, "owner");
+        return;
+      }
       socket.join(`owner:${proprietaireId}`);
       console.log(`👤 Propriétaire ${proprietaireId} a rejoint la room`);
     });
@@ -129,7 +140,11 @@ export const initializeWebSocket = (httpServer: HTTPServer): SocketIOServer => {
     });
 
     // Room pour les locataires
-    socket.on("join:locataire", (locataireId: string) => {
+    socket.on("join:locataire", (locataireId: unknown) => {
+      if (typeof locataireId !== "string" || identifierLocataire(socket) !== locataireId) {
+        refuserRoom(socket, "locataire");
+        return;
+      }
       socket.join(`locataire:${locataireId}`);
       console.log(`🏠 Locataire ${locataireId} a rejoint la room`);
     });
@@ -141,6 +156,10 @@ export const initializeWebSocket = (httpServer: HTTPServer): SocketIOServer => {
 
     // Room pour les admins
     socket.on("join:admin", () => {
+      if (!identifierAdmin(socket)) {
+        refuserRoom(socket, "admin");
+        return;
+      }
       socket.join("admin");
       console.log(`⚡ Admin ${socket.id} a rejoint la room admin`);
     });
@@ -344,9 +363,10 @@ export const emitPropertyAlert = async (bienId: string): Promise<void> => {
 /**
  * Émet une mise à jour de bail (créer, terminer, résilier, archiver, paiement)
  */
-export const emitBailUpdated = (proprietaireId: string, bienId: string): void => {
+export const emitBailUpdated = (proprietaireId: string, bienId: string, locataireId?: string | null): void => {
   if (!io) return;
   io.to(`owner:${proprietaireId}`).emit(WebSocketEvents.BAIL_UPDATED, { proprietaireId, bienId });
+  if (locataireId) io.to(`locataire:${locataireId}`).emit(WebSocketEvents.BAIL_UPDATED, { proprietaireId, bienId });
 };
 
 /**

@@ -7,8 +7,9 @@ import {
   type StatutPaiement,
   type TransactionPaiement,
 } from "../repositories/paiement.repository.js";
-import { emitBadgeUpdate, emitTransactionStatus } from "./socket.service.js";
+import { emitBadgeUpdate, emitBailUpdated, emitTransactionStatus } from "./socket.service.js";
 import { MAX_PLACES_MISE_EN_AVANT } from "../types/premium.types.js";
+import { signalerAlerte, signalerErreur } from "../utils/monitoring.js";
 
 /**
  * Confirmation des paiements en ligne, par webhook ou par réconciliation périodique.
@@ -71,6 +72,10 @@ const notifierParDefaut = (transaction: TransactionPaiement, statut: StatutNotif
     updatedAt: new Date().toISOString(),
   });
   emitBadgeUpdate(transaction.proprietaireId).catch(() => undefined);
+  // Un loyer confirmé change l'échéancier : le propriétaire et le locataire rafraîchissent leur vue.
+  if (statut === "CONFIRME" && transaction.type === "PAIEMENT_LOYER" && transaction.bienId) {
+    emitBailUpdated(transaction.proprietaireId, transaction.bienId, transaction.locataireId);
+  }
 };
 
 const dependancesParDefaut = (): DependancesConfirmationPaiement => ({
@@ -82,6 +87,11 @@ const dependancesParDefaut = (): DependancesConfirmationPaiement => ({
 
 const journaliser = (niveau: "warn" | "error", evenement: string, contexte: Record<string, unknown>): void => {
   console[niveau](JSON.stringify({ evenement, ...contexte }));
+};
+
+/** Une anomalie demande une action humaine (remboursement, activation) : elle est remontée à Sentry. */
+const alerterAnomalie = (transactionId: string, anomalie: AnomaliePaiement): void => {
+  signalerAlerte(`Anomalie de paiement : ${anomalie.code}`, "paiement.anomalie", { transactionId, code: anomalie.code });
 };
 
 const creerAnomalie = (code: CodeAnomaliePaiement, detail: string, date: Date): AnomaliePaiement => ({
@@ -186,13 +196,17 @@ const appliquerLoyer = async (
     return null;
   }
 
-  const anomalie = creerAnomalie("ECHEANCE_DEJA_SOLDEE", "Paiement en ligne reçu pour une échéance déjà soldée ou annulée.", maintenant);
+  const anomalie = creerAnomalie(
+    "ECHEANCE_DEJA_SOLDEE",
+    "Paiement en ligne reçu pour une échéance déjà soldée, annulée, ou déjà réglée en attente de confirmation.",
+    maintenant,
+  );
   await scope.creerMessageProprietaire({
     proprietaireId: transaction.proprietaireId,
     bailId: transaction.bailId,
     bienId: transaction.bienId,
-    titre: "Paiement reçu pour une échéance déjà soldée",
-    corps: `Votre locataire a payé en ligne une échéance déjà soldée ou annulée (référence ${paymentId}). Ce paiement doit lui être remboursé.`,
+    titre: "Paiement en double pour une échéance",
+    corps: `Votre locataire a payé en ligne une échéance déjà réglée ou déclarée (référence ${paymentId}). Ce paiement en double doit lui être remboursé.`,
     type: TYPE_MESSAGE_ANOMALIE,
   });
   if (transaction.locataireId) {
@@ -200,8 +214,8 @@ const appliquerLoyer = async (
       locataireId: transaction.locataireId,
       bailId: transaction.bailId,
       bienId: transaction.bienId,
-      titre: "Paiement reçu pour une échéance déjà soldée",
-      corps: `Votre paiement en ligne (référence ${paymentId}) concerne une échéance déjà soldée. Votre propriétaire a été prévenu pour le remboursement.`,
+      titre: "Paiement en double pour une échéance",
+      corps: `Votre paiement en ligne (référence ${paymentId}) concerne une échéance déjà réglée ou déclarée. Votre propriétaire a été prévenu pour le remboursement.`,
       type: TYPE_MESSAGE_ANOMALIE,
     });
   }
@@ -307,7 +321,7 @@ const appliquerPaiementConfirme = async (
 
 const enregistrerAnomalie = async (transactionId: string, anomalie: AnomaliePaiement, deps: DependancesConfirmationPaiement) => {
   await deps.repository.signalerAnomalie(transactionId, anomalie);
-  journaliser("error", "paiement.anomalie", { transactionId, ...anomalie });
+  alerterAnomalie(transactionId, anomalie);
 };
 
 /**
@@ -336,8 +350,35 @@ const confirmerPaiement = async (transaction: TransactionPaiement, paymentId: st
   const resultat = await appliquerPaiementConfirme(transaction, paymentId, verification, deps);
   if (!resultat.confirme) return false;
   deps.notifierStatut(transaction, "CONFIRME");
-  if (resultat.anomalie) journaliser("error", "paiement.anomalie", { transactionId: transaction.id, ...resultat.anomalie });
+  if (resultat.anomalie) alerterAnomalie(transaction.id, resultat.anomalie);
   return true;
+};
+
+/**
+ * Un essai refusé (push non validé, solde insuffisant) ne ferme pas la session chez le fournisseur :
+ * le payeur peut réessayer sur la même page. On ne clôt la transaction que si la session est terminée.
+ */
+const traiterTentativeEchouee = async (transaction: TransactionPaiement, paymentId: string, deps: DependancesConfirmationPaiement) => {
+  const sessionId = lireSession(transaction);
+  const statut = sessionId ? await deps.gateway.getCheckoutSessionStatus(sessionId) : null;
+
+  if (statut?.state === "PENDING") {
+    if (transaction.statut === "EN_ATTENTE") await deps.repository.noterTentativeEchouee(transaction.id, { paymentId, date: deps.maintenant() });
+    return;
+  }
+  // La session a pu être payée par un autre essai entre-temps.
+  if (statut?.state === "PAID" && statut.paymentId) {
+    await deps.repository.lierPaiement(transaction.id, statut.paymentId);
+    await confirmerPaiement(transaction, statut.paymentId, deps);
+    return;
+  }
+  const cloturee = await deps.repository.cloturerSiEnAttente(transaction.id, {
+    statut: "ECHEC",
+    motif: "refus_fournisseur",
+    paymentId,
+    date: deps.maintenant(),
+  });
+  if (cloturee) deps.notifierStatut(transaction, "ECHEC");
 };
 
 export const traiterEvenementPaiement = async (
@@ -359,13 +400,7 @@ export const traiterEvenementPaiement = async (
   }
 
   if (event.type === "PAYMENT_FAILED") {
-    const cloturee = await deps.repository.cloturerSiEnAttente(transaction.id, {
-      statut: "ECHEC",
-      motif: "refus_fournisseur",
-      paymentId: event.paymentId,
-      date: deps.maintenant(),
-    });
-    if (cloturee) deps.notifierStatut(transaction, "ECHEC");
+    await traiterTentativeEchouee(transaction, event.paymentId, deps);
     return;
   }
 
@@ -426,7 +461,7 @@ export const reconcilierSessionsEnAttente = async (
       await reconcilierTransaction(transaction, deps, bilan);
     } catch (error) {
       bilan.erreurs += 1;
-      journaliser("error", "paiement.reconciliation_echec", { transactionId: transaction.id, erreur: error instanceof Error ? error.message : "inconnue" });
+      if (!(error instanceof PaiementNonFinaliseError)) signalerErreur(error, "paiement.reconciliation_echec", { transactionId: transaction.id });
     }
   }
   return bilan;

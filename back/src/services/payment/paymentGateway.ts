@@ -75,11 +75,20 @@ export interface PaymentGateway {
  */
 export type ProviderFailureOutcome = "NOT_CREATED" | "UNCERTAIN";
 
+/** Détail technique du refus, pour les logs et le diagnostic. Jamais renvoyé au client. */
+export interface ProviderFailureDetail {
+  httpStatus: number | null;
+  code: string | null;
+  /** Erreurs de validation par champ renvoyées par le fournisseur (réponse 400). */
+  fields?: Record<string, string[]>;
+}
+
 export class PaymentProviderError extends AppError {
   constructor(
     message: string,
     statusCode: number,
     public readonly outcome: ProviderFailureOutcome,
+    public readonly detail: ProviderFailureDetail = { httpStatus: null, code: null },
   ) {
     super(message, statusCode);
     // AppError fixe son propre prototype : on rétablit celui de la sous-classe pour instanceof.

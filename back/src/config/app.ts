@@ -1,4 +1,5 @@
 import express from "express";
+import * as Sentry from "@sentry/node";
 import compression from "compression";
 import cookieParser from "cookie-parser";
 import cors from "cors";
@@ -7,7 +8,7 @@ import path from "path";
 import { fileURLToPath } from "url";
 import { StatusCodes } from "http-status-codes";
 import swaggerUi from "swagger-ui-express";
-import { AppError } from "../utils/AppError.js";
+import { gestionnaireErreurs } from "../middlewares/errorHandler.middleware.js";
 import { prisma } from "./database.js";
 import { limiteurGlobal } from "../middlewares/rateLimiter.middleware.js";
 import { getAllowedFrontendOrigins, getFrontendBaseUrl } from "./external.js";
@@ -300,28 +301,10 @@ app.use((req, res) => {
   res.status(StatusCodes.NOT_FOUND).json({ message: "Route non trouvée" });
 });
 
-// Middleware de gestion des erreurs
-app.use((err: Error | AppError, req: express.Request, res: express.Response, next: express.NextFunction) => {
-  console.error(err);
+// Envoie à Sentry les erreurs serveur (5xx et erreurs non prévues) ; les AppError 4xx sont des refus normaux.
+Sentry.setupExpressErrorHandler(app);
 
-  // Gestion des erreurs Prisma
-  if ('code' in err && typeof err.code === 'string') {
-    switch (err.code) {
-      case 'P2002':
-        return res.status(StatusCodes.BAD_REQUEST).json({
-          message: `Conflit unique sur le champ: ${(err as any).meta?.target || 'inconnu'}`
-        });
-      case 'P2025':
-        return res.status(StatusCodes.NOT_FOUND).json({ message: 'Ressource non trouvée' });
-      default:
-        return res.status(StatusCodes.INTERNAL_SERVER_ERROR).json({ message: 'Erreur de base de données inconnue' });
-    }
-  }
-
-  // Gestion des AppError et autres erreurs
-  const statusCode = (err instanceof AppError) ? err.statusCode : StatusCodes.INTERNAL_SERVER_ERROR;
-  const message = err.message || 'Erreur interne du serveur';
-  res.status(statusCode).json({ message });
-});
+// Middleware de gestion des erreurs (dernier de la chaîne)
+app.use(gestionnaireErreurs);
 
 export default app;

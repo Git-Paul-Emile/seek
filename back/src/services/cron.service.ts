@@ -1,8 +1,10 @@
 import cron from "node-cron";
+import * as Sentry from "@sentry/node";
 import { prisma } from "../config/database.js";
 import { envoyerRappelLoyer, envoyerNotification } from "./notification.service.js";
 import { emitBailUpdated } from "./socket.service.js";
 import { reconcilierSessionsEnAttente } from "./paiementConfirmation.service.js";
+import { verificationService } from "./verification.service.js";
 
 export const initCronJobs = () => {
   // Planification quotidienne à 08:00
@@ -84,6 +86,7 @@ export const initCronJobs = () => {
       console.log(`[CRON] Fin de la vérification. ${nbRappels} rappel(s) envoyé(s).`);
     } catch (err) {
       console.error("[CRON] Erreur lors de l'exécution des rappels de loyers:", err);
+      Sentry.captureException(err, { tags: { evenement: "cron" } });
     }
   });
 
@@ -117,6 +120,7 @@ export const initCronJobs = () => {
       console.log(`[CRON] Archivage : ${bails.length} bail(s) archivé(s).`);
     } catch (err) {
       console.error("[CRON] Erreur archivage bails :", err);
+      Sentry.captureException(err, { tags: { evenement: "cron" } });
     }
   });
 
@@ -161,6 +165,7 @@ export const initCronJobs = () => {
       console.log(`[CRON] Terminaison : ${bails.length} bail(s) terminé(s).`);
     } catch (err) {
       console.error("[CRON] Erreur terminaison bails :", err);
+      Sentry.captureException(err, { tags: { evenement: "cron" } });
     }
   });
 
@@ -214,6 +219,7 @@ export const initCronJobs = () => {
       console.log(`[CRON] Fin mises en avant : ${biens.length} notif(s) envoyée(s).`);
     } catch (err) {
       console.error("[CRON] Erreur notif fin mise en avant :", err);
+      Sentry.captureException(err, { tags: { evenement: "cron" } });
     }
   });
 
@@ -226,6 +232,20 @@ export const initCronJobs = () => {
       }
     } catch (err) {
       console.error("[CRON] Erreur réconciliation des paiements en ligne :", err);
+      Sentry.captureException(err, { tags: { evenement: "cron" } });
+    }
+  });
+
+  // Toutes les 15 minutes : réconciliation des vérifications Didit en attente (webhooks perdus, abandons)
+  cron.schedule("*/15 * * * *", async () => {
+    try {
+      const bilan = await verificationService.reconcilierVerificationsDidit();
+      if (bilan.misesAJour + bilan.erreurs > 0) {
+        console.log(`[CRON] Didit : ${bilan.misesAJour} vérification(s) mise(s) à jour, ${bilan.erreurs} erreur(s).`);
+      }
+    } catch (err) {
+      console.error("[CRON] Erreur réconciliation Didit :", err);
+      Sentry.captureException(err, { tags: { evenement: "cron" } });
     }
   });
 
@@ -246,6 +266,7 @@ export const initCronJobs = () => {
       console.log(`[CRON] Purge : ${deletedVues.count} vues (>90j), ${deletedNotifs.count} notifications (>180j) supprimées.`);
     } catch (err) {
       console.error("[CRON] Erreur lors de la purge :", err);
+      Sentry.captureException(err, { tags: { evenement: "cron" } });
     }
   });
 };

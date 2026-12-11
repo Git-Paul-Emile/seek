@@ -24,7 +24,7 @@ import {
   envoyerConfirmationEspecesProprietaire,
 } from "./notification.service.js";
 import { getConfig } from "./configMonetisation.service.js";
-import { getPaymentGateway } from "./payment/index.js";
+import { fermerPaiementsEnLigneEnAttente } from "./paiementEnLigne.service.js";
 import { emitTransactionStatus, emitBadgeUpdate, fetchAndEmitStatsGlobales, emitBailUpdated, emitBienUpdated } from "./socket.service.js";
 
 // ─── Génération de l'échéancier ───────────────────────────────────────────────
@@ -978,17 +978,8 @@ export const payerEcheancesLocataire = async (
     throw new AppError("Aucune échéance à payer", StatusCodes.BAD_REQUEST);
 
   const ids = unpaid.map(e => e.id);
-  const paiementEnLigneEnCours = await prisma.transaction.findFirst({
-    where: {
-      echeanceId: { in: ids },
-      provider: getPaymentGateway().providerName,
-      statut: "EN_ATTENTE",
-    },
-    select: { id: true },
-  });
-  if (paiementEnLigneEnCours) {
-    throw new AppError("Un paiement Mobile Money est déjà en cours pour cette échéance.", StatusCodes.CONFLICT);
-  }
+  // Ferme les pages de paiement en ligne encore ouvertes ; refuse si l'une a peut-être été payée.
+  await fermerPaiementsEnLigneEnAttente(ids);
   const montantTotal = unpaid.reduce((sum, e) => sum + e.montant, 0);
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -1193,17 +1184,8 @@ export const enregistrerPaiementEspeces = async (
     throw new AppError("Veuillez commencer par la première échéance impayée", StatusCodes.BAD_REQUEST);
   }
   const ids = echeances.map((item) => item.id);
-  const paiementEnLigneEnCours = await prisma.transaction.findFirst({
-    where: {
-      echeanceId: { in: ids },
-      provider: getPaymentGateway().providerName,
-      statut: "EN_ATTENTE",
-    },
-    select: { id: true },
-  });
-  if (paiementEnLigneEnCours) {
-    throw new AppError("Un paiement Mobile Money est déjà en cours pour l'une de ces échéances.", StatusCodes.CONFLICT);
-  }
+  // Ferme les pages de paiement en ligne encore ouvertes ; refuse si l'une a peut-être été payée.
+  await fermerPaiementsEnLigneEnAttente(ids);
   const montantTotal = echeances.reduce((sum, item) => sum + item.montant, 0);
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any

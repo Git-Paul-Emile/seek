@@ -91,7 +91,26 @@ export class FakePaiementRepository implements PaiementRepository {
     if (actuelle) this.mettreAJour(id, { metadata: { ...actuelle.metadata, payment_id: paymentId } });
   }
 
-  async trouverEnAttente(critere: CritereTransactionEnAttente) {
+  async reserverIntention(verrou: string, critere: CritereTransactionEnAttente, nouvelle: NouvelleTransactionPaiement) {
+    // Pas d'await entre la recherche et la création : comme le verrou réel, deux appels concurrents sont sérialisés.
+    this.verrous.push(verrou);
+    const existante = this.chercherEnAttente(critere);
+    if (existante) return { existante };
+    return { creee: this.creer(nouvelle) };
+  }
+
+  async listerEnAttentePourEcheances(provider: string, echeanceIds: string[]) {
+    return [...this.transactions.values()]
+      .filter((t) => t.provider === provider && t.statut === "EN_ATTENTE" && t.echeanceId !== null && echeanceIds.includes(t.echeanceId))
+      .map((t) => this.copie(t) as TransactionPaiement);
+  }
+
+  async noterTentativeEchouee(id: string, tentative: { paymentId: string; date: Date }) {
+    const actuelle = this.transactions.get(id);
+    if (actuelle) this.mettreAJour(id, { metadata: { ...actuelle.metadata, derniere_tentative_echouee: { payment_id: tentative.paymentId } } });
+  }
+
+  private chercherEnAttente(critere: CritereTransactionEnAttente): TransactionPaiement | null {
     const trouvee = [...this.transactions.values()]
       .filter((t) => t.provider === critere.provider && t.statut === "EN_ATTENTE" && critere.types.includes(t.type as never))
       .filter((t) => !critere.echeanceId || t.echeanceId === critere.echeanceId)
@@ -109,7 +128,7 @@ export class FakePaiementRepository implements PaiementRepository {
       .map((t) => this.copie(t) as TransactionPaiement);
   }
 
-  async creer(nouvelle: NouvelleTransactionPaiement) {
+  private creer(nouvelle: NouvelleTransactionPaiement): TransactionPaiement {
     return this.ajouterTransaction({
       proprietaireId: nouvelle.proprietaireId,
       locataireId: nouvelle.locataireId ?? null,
@@ -164,7 +183,7 @@ export class FakePaiementRepository implements PaiementRepository {
       },
       marquerEcheancePayeeEnLigne: async ({ echeanceId, paymentId }) => {
         const echeance = this.echeances.get(echeanceId);
-        if (!echeance || echeance.statut === "PAYE" || echeance.statut === "ANNULE") return false;
+        if (!echeance || ["PAYE", "ANNULE", "EN_ATTENTE_CONFIRMATION"].includes(echeance.statut)) return false;
         this.echeances.set(echeanceId, { ...echeance, statut: "EN_ATTENTE_CONFIRMATION", reference: paymentId });
         return true;
       },

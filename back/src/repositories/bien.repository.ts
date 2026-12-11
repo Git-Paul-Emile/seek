@@ -1,4 +1,6 @@
 import { prisma } from "../config/database.js";
+import { StatusCodes } from "http-status-codes";
+import { AppError } from "../utils/AppError.js";
 import type { Prisma } from "../generated/prisma/client.js";
 import type { StatutAnnonce } from "../generated/prisma/enums.js";
 import {
@@ -937,7 +939,7 @@ export interface StatsVuesBien {
 export const getStatsVuesBien = async (bienId: string, proprietaireId: string): Promise<StatsVuesBien> => {
   // Vérifier que le bien appartient au propriétaire
   const bien = await prisma.bien.findFirst({ where: { id: bienId, proprietaireId }, select: { nbVues: true } });
-  if (!bien) throw new Error("Bien introuvable");
+  if (!bien) throw new AppError("Bien introuvable", StatusCodes.NOT_FOUND);
 
   const now = new Date();
   const debutJour = new Date(now); debutJour.setHours(0, 0, 0, 0);
@@ -1119,7 +1121,7 @@ export const getStatsFavorisBien = async (bienId: string, proprietaireId: string
     select: { nbFavoris: true },
   });
 
-  if (!bien) throw new Error("Bien introuvable");
+  if (!bien) throw new AppError("Bien introuvable", StatusCodes.NOT_FOUND);
 
   return {
     favorisTotaux: bien.nbFavoris,

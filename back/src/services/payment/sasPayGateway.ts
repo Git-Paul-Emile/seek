@@ -20,7 +20,11 @@ import {
  * et page webhooks https://docs.saspay.me/api-reference/webhooks.
  */
 
-const API_BASE_URL = "https://api.saspay.me/api/v1";
+/** Chaque environnement a sa propre URL et ses propres clés (https://docs.saspay.me/api-reference/introduction). */
+const LIVE_API_BASE_URL = "https://api.saspay.me/api/v1";
+const SANDBOX_API_BASE_URL = "https://sandbox-api.saspay.me/api/v1";
+const LIVE_KEY_PREFIX = "sk_live_";
+const SANDBOX_KEY_PREFIX = "sk_test_";
 const TIMEOUT_MS = 15_000;
 const WEBHOOK_MAX_AGE_SECONDS = 300;
 const DEFAULT_COUNTRY = "SN";
@@ -38,6 +42,10 @@ type JsonRecord = Record<string, unknown>;
 interface SasPayResponse {
   httpStatus: number;
   data: JsonRecord | null;
+  /** Code d'erreur SasPay (ex. api_key_scope_forbidden), lu dans error.code ou code. */
+  errorCode: string | null;
+  /** Erreurs de validation au format SasPay {"champ": ["message"]}. */
+  fieldErrors: Record<string, string[]>;
 }
 
 const readEnv = (name: string): string | null => process.env[name]?.trim() || null;
@@ -56,6 +64,13 @@ const requireApiKey = (): string => {
   return apiKey;
 };
 
+/** L'URL suit la clé : une clé de test n'est valable que sur la sandbox, une clé live qu'en production. */
+const apiBaseUrlFor = (apiKey: string): string => {
+  if (apiKey.startsWith(SANDBOX_KEY_PREFIX)) return SANDBOX_API_BASE_URL;
+  if (apiKey.startsWith(LIVE_KEY_PREFIX)) return LIVE_API_BASE_URL;
+  throw new AppError("La clé SASPay doit commencer par sk_test_ ou sk_live_.", StatusCodes.SERVICE_UNAVAILABLE);
+};
+
 /** Mode de frais demandé, ou null pour laisser la configuration du marchand s'appliquer. */
 const configuredFeeMode = (): string | null => readEnv("SASPAY_FEE_CHARGE_MODE");
 
@@ -66,13 +81,27 @@ const amountAsDecimal = (amount: number): string => {
   return amount.toFixed(2);
 };
 
+/** Format documenté : {"champ": ["message"]} à la racine. On lit aussi error et errors par prudence. */
+const readFieldErrors = (envelope: JsonRecord | null): Record<string, string[]> => {
+  const fieldErrors: Record<string, string[]> = {};
+  const sources = [envelope, asRecord(envelope?.error), asRecord(envelope?.errors)];
+  for (const source of sources) {
+    for (const [field, value] of Object.entries(source ?? {})) {
+      if (Array.isArray(value) && value.every((message) => typeof message === "string")) fieldErrors[field] = value as string[];
+    }
+  }
+  return fieldErrors;
+};
+
 /** Envoie la requête. Une absence de réponse lève une erreur UNCERTAIN : le fournisseur a peut-être agi. */
 const callSasPay = async (path: string, init: RequestInit): Promise<SasPayResponse> => {
+  const apiKey = requireApiKey();
+  const baseUrl = apiBaseUrlFor(apiKey);
   let response: Response;
   try {
-    response = await fetch(`${API_BASE_URL}${path}`, {
+    response = await fetch(`${baseUrl}${path}`, {
       ...init,
-      headers: { Authorization: `Bearer ${requireApiKey()}`, "Content-Type": "application/json", ...init.headers },
+      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json", ...init.headers },
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
   } catch (error) {
@@ -92,25 +121,30 @@ const callSasPay = async (path: string, init: RequestInit): Promise<SasPayRespon
   }
   const envelope = asRecord(payload);
   const data = envelope?.success === true ? asRecord(envelope.data) : null;
-  return { httpStatus: response.status, data };
+  const errorCode = asString(asRecord(envelope?.error)?.code) ?? asString(envelope?.code);
+  return { httpStatus: response.status, data, errorCode, fieldErrors: readFieldErrors(envelope) };
 };
 
 /** Traduit un refus explicite de SasPay en erreur interne. Le fournisseur n'a rien fait. */
-const rejectedByProvider = (httpStatus: number): PaymentProviderError => {
+const rejectedByProvider = ({ httpStatus, errorCode, fieldErrors }: SasPayResponse): PaymentProviderError => {
+  const detail = { httpStatus, code: errorCode, ...(Object.keys(fieldErrors).length > 0 ? { fields: fieldErrors } : {}) };
   if (httpStatus === StatusCodes.UNAUTHORIZED || httpStatus === StatusCodes.FORBIDDEN) {
-    return new PaymentProviderError("La configuration du paiement SASPay doit être vérifiée.", StatusCodes.SERVICE_UNAVAILABLE, "NOT_CREATED");
+    return new PaymentProviderError("La configuration du paiement SASPay doit être vérifiée.", StatusCodes.SERVICE_UNAVAILABLE, "NOT_CREATED", detail);
   }
   if (httpStatus === StatusCodes.UNPROCESSABLE_ENTITY) {
-    return new PaymentProviderError("SASPay ne peut pas traiter ce paiement avec la configuration actuelle.", StatusCodes.UNPROCESSABLE_ENTITY, "NOT_CREATED");
+    return new PaymentProviderError("SASPay ne peut pas traiter ce paiement avec la configuration actuelle.", StatusCodes.UNPROCESSABLE_ENTITY, "NOT_CREATED", detail);
   }
   if (httpStatus === StatusCodes.TOO_MANY_REQUESTS) {
-    return new PaymentProviderError("Trop de demandes de paiement. Réessayez dans quelques instants.", StatusCodes.TOO_MANY_REQUESTS, "NOT_CREATED");
+    return new PaymentProviderError("Trop de demandes de paiement. Réessayez dans quelques instants.", StatusCodes.TOO_MANY_REQUESTS, "NOT_CREATED", detail);
   }
-  return new PaymentProviderError("SASPay n'a pas pu traiter la demande de paiement.", StatusCodes.BAD_GATEWAY, "NOT_CREATED");
+  return new PaymentProviderError("SASPay n'a pas pu traiter la demande de paiement.", StatusCodes.BAD_GATEWAY, "NOT_CREATED", detail);
 };
 
-const uncertainProviderFailure = (): PaymentProviderError =>
-  new PaymentProviderError("SASPay n'a pas pu traiter la demande de paiement.", StatusCodes.BAD_GATEWAY, "UNCERTAIN");
+const uncertainProviderFailure = (response?: SasPayResponse): PaymentProviderError =>
+  new PaymentProviderError("SASPay n'a pas pu traiter la demande de paiement.", StatusCodes.BAD_GATEWAY, "UNCERTAIN", {
+    httpStatus: response?.httpStatus ?? null,
+    code: response?.errorCode ?? null,
+  });
 
 /** 4xx hors 409 : SasPay a lu la requête et l'a refusée. 409 et 5xx : état inconnu. */
 const isExplicitRejection = (httpStatus: number): boolean =>
@@ -129,10 +163,11 @@ const isValidSignature = (rawBody: Buffer, signature: string | undefined, timest
 };
 
 const getCheckoutSessionStatus = async (sessionId: string): Promise<CheckoutSessionStatus> => {
-  const { httpStatus, data } = await callSasPay(`/checkout-sessions/${encodeURIComponent(sessionId)}/status/`, { method: "GET" });
+  const response = await callSasPay(`/checkout-sessions/${encodeURIComponent(sessionId)}/status/`, { method: "GET" });
+  const { httpStatus, data } = response;
   if (httpStatus === StatusCodes.NOT_FOUND) return { state: "UNKNOWN", paymentId: null };
-  if (isExplicitRejection(httpStatus)) throw rejectedByProvider(httpStatus);
-  if (!isSuccess(httpStatus) || !data) throw uncertainProviderFailure();
+  if (isExplicitRejection(httpStatus)) throw rejectedByProvider(response);
+  if (!isSuccess(httpStatus) || !data) throw uncertainProviderFailure(response);
 
   const state = asString(data.status) as CheckoutSessionState | null;
   return {
@@ -168,36 +203,39 @@ export const sasPayGateway: PaymentGateway = {
       metadata: { seek_transaction_id: request.internalTransactionId, seek_payment_type: request.kind },
     });
 
-    const { httpStatus, data } = await callSasPay("/checkout-sessions/", { method: "POST", body });
-    if (isExplicitRejection(httpStatus)) throw rejectedByProvider(httpStatus);
+    const response = await callSasPay("/checkout-sessions/", { method: "POST", body });
+    const { httpStatus, data } = response;
+    if (isExplicitRejection(httpStatus)) throw rejectedByProvider(response);
 
     const sessionId = asString(data?.id);
     const checkoutUrl = asString(data?.checkout_url);
-    if (!isSuccess(httpStatus) || !sessionId || !checkoutUrl) throw uncertainProviderFailure();
+    if (!isSuccess(httpStatus) || !sessionId || !checkoutUrl) throw uncertainProviderFailure(response);
     return { sessionId, checkoutUrl };
   },
 
   async cancelCheckoutSession(sessionId: string): Promise<CheckoutCancellation> {
-    const { httpStatus } = await callSasPay(`/checkout-sessions/${encodeURIComponent(sessionId)}/cancel/`, { method: "POST", body: "{}" });
+    const response = await callSasPay(`/checkout-sessions/${encodeURIComponent(sessionId)}/cancel/`, { method: "POST", body: "{}" });
+    const { httpStatus } = response;
     if (isSuccess(httpStatus) || httpStatus === StatusCodes.NOT_FOUND) return "CLOSED";
     if (httpStatus === StatusCodes.CONFLICT) {
       // 409 : la session n'est plus PENDING. Elle est fermée, sauf si elle a été payée.
       const { state } = await getCheckoutSessionStatus(sessionId);
       return state === "PAID" || state === "PENDING" || state === "UNKNOWN" ? "REFUSED" : "CLOSED";
     }
-    if (isExplicitRejection(httpStatus)) throw rejectedByProvider(httpStatus);
-    throw uncertainProviderFailure();
+    if (isExplicitRejection(httpStatus)) throw rejectedByProvider(response);
+    throw uncertainProviderFailure(response);
   },
 
   getCheckoutSessionStatus,
 
   async verifyPayment(paymentId: string): Promise<PaymentVerification> {
-    const { httpStatus, data } = await callSasPay(`/payments/${encodeURIComponent(paymentId)}/verify/`, { method: "GET" });
+    const response = await callSasPay(`/payments/${encodeURIComponent(paymentId)}/verify/`, { method: "GET" });
+    const { httpStatus, data } = response;
     if (httpStatus === StatusCodes.NOT_FOUND) {
       return { status: "NOT_FOUND", currency: null, requestedAmount: null, chargedAmount: null, netAmount: null };
     }
-    if (isExplicitRejection(httpStatus)) throw rejectedByProvider(httpStatus);
-    if (!isSuccess(httpStatus) || !data) throw uncertainProviderFailure();
+    if (isExplicitRejection(httpStatus)) throw rejectedByProvider(response);
+    if (!isSuccess(httpStatus) || !data) throw uncertainProviderFailure(response);
 
     const status = asString(data.status) as PaymentStatus | null;
     return {

@@ -115,6 +115,49 @@ describe("confirmation d'un paiement de loyer", () => {
   });
 });
 
+describe("doubles paiements et essais refusés", () => {
+  it("signale un double paiement quand l'échéance est déjà réglée en attente de confirmation", async () => {
+    repository.echeances.set("echeance-1", { id: "echeance-1", statut: "EN_ATTENTE_CONFIRMATION", reference: "pay-0" });
+    const transaction = transactionLiee();
+    gateway.paiementReussi("pay-1", "50000.00");
+
+    await traiterEvenementPaiement(succes(), deps);
+
+    expect(repository.anomalie(transaction.id)?.code).toBe("ECHEANCE_DEJA_SOLDEE");
+    expect(repository.echeances.get("echeance-1")?.reference).toBe("pay-0");
+  });
+
+  it("garde la transaction ouverte après un essai refusé si la page de paiement reste payable", async () => {
+    const transaction = transactionLiee({ metadata: { checkout_session_id: "cs-1" } });
+    gateway.sessionStatuses.set("cs-1", { state: "PENDING", paymentId: "pay-1" });
+
+    await traiterEvenementPaiement(echec(), deps);
+
+    expect(repository.statut(transaction.id)).toBe("EN_ATTENTE");
+    expect(repository.transactions.get(transaction.id)?.metadata.derniere_tentative_echouee).toEqual({ payment_id: "pay-1" });
+    expect(notifications).toHaveLength(0);
+  });
+
+  it("clôt la transaction en échec quand la page de paiement est terminée", async () => {
+    const transaction = transactionLiee({ metadata: { checkout_session_id: "cs-1" } });
+    gateway.sessionStatuses.set("cs-1", { state: "EXPIRED", paymentId: "pay-1" });
+
+    await traiterEvenementPaiement(echec(), deps);
+
+    expect(repository.statut(transaction.id)).toBe("ECHEC");
+  });
+
+  it("confirme quand un autre essai a payé la session entre-temps", async () => {
+    const transaction = transactionLiee({ metadata: { checkout_session_id: "cs-1" } });
+    gateway.sessionStatuses.set("cs-1", { state: "PAID", paymentId: "pay-2" });
+    gateway.paiementReussi("pay-2", "50000.00");
+
+    await traiterEvenementPaiement(echec(), deps);
+
+    expect(repository.statut(transaction.id)).toBe("CONFIRME");
+  });
+});
+
 describe("contrôles avant de créditer", () => {
   it("refuse un paiement dont le montant demandé est inférieur au montant attendu", async () => {
     const transaction = transactionLiee();

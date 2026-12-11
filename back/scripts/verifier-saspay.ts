@@ -1,19 +1,21 @@
 import "dotenv/config";
 import { randomUUID } from "node:crypto";
 import { sasPayGateway } from "../src/services/payment/sasPayGateway.js";
+import { PaymentProviderError } from "../src/services/payment/paymentGateway.js";
 
 /**
  * Vérification de l'intégration SasPay en sandbox, avec l'adapter réellement utilisé par l'application.
  *
  *   npm run saspay:verifier                          configuration
- *   npm run saspay:verifier -- --creer <email>       ouvre une session de test de 100 XOF
+ *   npm run saspay:verifier -- --creer <email>       ouvre une session de test de 200 XOF
  *   npm run saspay:verifier -- --session <id>        statut d'une session et paiement associé
  *   npm run saspay:verifier -- --paiement <id>       vérification d'un paiement (montants lus)
  *
  * Refuse de s'exécuter avec une clé de production.
  */
 
-const MONTANT_TEST = 100;
+// Minimum accepté par SasPay pour un encaissement en XOF.
+const MONTANT_TEST = 200;
 const VALIDITE_SESSION_MS = 30 * 60 * 1000;
 
 const afficher = (titre: string, valeur: unknown) => console.log(`\n${titre}\n${JSON.stringify(valeur, null, 2)}`);
@@ -47,6 +49,11 @@ const main = async () => {
   }
 
   if (option === "--creer") {
+    afficher("Paramètres envoyés (hors clé)", {
+      returnUrl: process.env.FRONTEND_URL?.trim() || "https://example.com",
+      pays: process.env.SASPAY_COUNTRY?.trim() || "SN",
+      devise: process.env.SASPAY_CURRENCY?.trim() || "XOF",
+    });
     const session = await sasPayGateway.createCheckoutSession({
       amount: MONTANT_TEST,
       currency: process.env.SASPAY_CURRENCY?.trim() || "XOF",
@@ -70,5 +77,8 @@ const main = async () => {
 
 main().catch((error: unknown) => {
   console.error(error instanceof Error ? `${error.name} : ${error.message}` : error);
+  if (error instanceof PaymentProviderError) {
+    afficher("Réponse de SasPay", { codeHttp: error.detail.httpStatus, codeErreur: error.detail.code, champsRefuses: error.detail.fields ?? null });
+  }
   process.exitCode = 1;
 });

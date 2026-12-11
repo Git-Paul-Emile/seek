@@ -4,6 +4,7 @@ vi.mock("../config/database.js", () => ({ prisma: {} }));
 
 import { StatusCodes } from "http-status-codes";
 import {
+  fermerPaiementsEnLigneEnAttente,
   ouvrirSessionPaiement,
   type DemandeSessionPaiement,
   type DependancesPaiementEnLigne,
@@ -121,5 +122,32 @@ describe("ouverture d'une session de paiement", () => {
 
     await expect(ouvrirSessionPaiement(demandeLoyer(), deps)).rejects.toMatchObject({ statusCode: StatusCodes.SERVICE_UNAVAILABLE });
     expect(repository.transactions.size).toBe(0);
+  });
+});
+
+describe("demandes concurrentes et espèces", () => {
+  it("ne crée qu'une session quand deux demandes arrivent en même temps (double clic, deux onglets)", async () => {
+    const resultats = await Promise.allSettled([ouvrirSessionPaiement(demandeLoyer(), deps), ouvrirSessionPaiement(demandeLoyer(), deps)]);
+
+    expect(resultats.filter((resultat) => resultat.status === "fulfilled")).toHaveLength(1);
+    expect(gateway.createdRequests).toHaveLength(1);
+    expect(repository.transactions.size).toBe(1);
+  });
+
+  it("ferme la page de paiement en ligne avant un règlement en espèces", async () => {
+    const ouverte = enAttente(minutesAvant(5), { checkout_session_id: "session-0", checkout_url: "https://pay.test/session-0" });
+
+    await fermerPaiementsEnLigneEnAttente(["echeance-1"], deps);
+
+    expect(gateway.cancelledSessions).toEqual(["session-0"]);
+    expect(repository.statut(ouverte.id)).toBe("ANNULE");
+  });
+
+  it("refuse les espèces si la page de paiement en ligne a peut-être déjà été payée", async () => {
+    const ouverte = enAttente(minutesAvant(5), { checkout_session_id: "session-0", checkout_url: "https://pay.test/session-0" });
+    gateway.cancellations.set("session-0", "REFUSED");
+
+    await expect(fermerPaiementsEnLigneEnAttente(["echeance-1"], deps)).rejects.toMatchObject({ statusCode: StatusCodes.CONFLICT });
+    expect(repository.statut(ouverte.id)).toBe("EN_ATTENTE");
   });
 });

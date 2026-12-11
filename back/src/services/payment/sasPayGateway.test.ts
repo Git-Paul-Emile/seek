@@ -132,6 +132,17 @@ describe("SasPay : appels API", () => {
     expect(envoye.metadata).toEqual({ seek_transaction_id: "tx-1", seek_payment_type: "rent" });
   });
 
+  it("appelle la sandbox avec une clé de test et la production avec une clé live", async () => {
+    fetchMock.mockResolvedValue(reponse(404, { success: false }));
+
+    await sasPayGateway.verifyPayment("pay-1");
+    vi.stubEnv("SASPAY_API_KEY", "sk_live_123");
+    await sasPayGateway.verifyPayment("pay-1");
+
+    expect(String(fetchMock.mock.calls[0]?.[0])).toBe("https://sandbox-api.saspay.me/api/v1/payments/pay-1/verify/");
+    expect(String(fetchMock.mock.calls[1]?.[0])).toBe("https://api.saspay.me/api/v1/payments/pay-1/verify/");
+  });
+
   it("considère une session déjà expirée (409 puis statut EXPIRED) comme fermée", async () => {
     fetchMock
       .mockResolvedValueOnce(reponse(409, { success: false, error: { code: "not_pending" } }))

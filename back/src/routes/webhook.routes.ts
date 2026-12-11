@@ -1,6 +1,7 @@
 import { Router, type Request, type Response } from "express";
 import { getPaymentGateway } from "../services/payment/index.js";
-import { traiterEvenementPaiement } from "../services/paiementConfirmation.service.js";
+import { PaiementNonFinaliseError, traiterEvenementPaiement } from "../services/paiementConfirmation.service.js";
+import { signalerErreur } from "../utils/monitoring.js";
 import { verificationService } from "../services/verification.service.js";
 import { verifierWebhookDidit } from "../services/didit.service.js";
 
@@ -33,7 +34,8 @@ router.post("/didit", async (req: Request, res: Response): Promise<void> => {
   try {
     await verificationService.applyDiditWebhook(event);
     res.status(200).json({ status: "success" });
-  } catch {
+  } catch (error) {
+    signalerErreur(error, "didit.webhook_echec");
     // Didit retentera les événements en échec avec une signature fraîche.
     res.status(503).json({ status: "fail", message: "La vérification sera synchronisée à la prochaine livraison." });
   }
@@ -52,7 +54,8 @@ router.post("/saspay", async (req: Request, res: Response): Promise<void> => {
     await traiterEvenementPaiement(event);
     res.status(200).json({ status: "success" });
   } catch (error) {
-    console.error(JSON.stringify({ evenement: "paiement.webhook_echec", erreur: error instanceof Error ? error.message : "inconnue" }));
+    // Un paiement pas encore final est un cas normal : SasPay renverra le webhook.
+    if (!(error instanceof PaiementNonFinaliseError)) signalerErreur(error, "paiement.webhook_echec", { paymentId: event.paymentId });
     // Une réponse non-2xx permet au fournisseur de réessayer si la vérification échoue.
     res.status(503).json({ status: "fail", message: "Le paiement sera revérifié à la prochaine livraison du webhook." });
   }

@@ -3,13 +3,30 @@ import { StatusCodes } from "http-status-codes";
 import * as TransactionService from "../services/transaction.service.js";
 import { jsonResponse } from "../utils/responseApi.js";
 import { AppError } from "../utils/AppError.js";
+import { z } from "zod";
+import { StatutTransaction, TypePaiement } from "../generated/prisma/enums.js";
+
+const TYPES_PAIEMENT = Object.values(TypePaiement) as [TypePaiement, ...TypePaiement[]];
+const STATUTS_TRANSACTION = Object.values(StatutTransaction) as [StatutTransaction, ...StatutTransaction[]];
+
+/** Filtres de l'historique : une valeur hors énumération ferait échouer la requête Prisma en erreur 500. */
+const filtresSchema = z.object({
+  type: z.enum(TYPES_PAIEMENT).optional(),
+  statut: z.enum(STATUTS_TRANSACTION).optional(),
+});
 
 /**
  * Récupère l'historique des transactions du propriétaire connecté
  */
 export const getHistorique = async (req: Request, res: Response): Promise<void> => {
   const proprietaireId = req.owner!.id;
-  const { page, limit, type, statut, bienId, dateDebut, dateFin } = req.query;
+  const { page, limit, bienId, dateDebut, dateFin } = req.query;
+  const filtres = filtresSchema.safeParse({ type: req.query.type || undefined, statut: req.query.statut || undefined });
+  if (!filtres.success) {
+    res.status(StatusCodes.BAD_REQUEST).json(jsonResponse({ status: "fail", message: "Filtre de type ou de statut invalide." }));
+    return;
+  }
+  const { type, statut } = filtres.data;
 
   try {
     const result = await TransactionService.getHistoriqueTransactions(
@@ -19,8 +36,8 @@ export const getHistorique = async (req: Request, res: Response): Promise<void> 
         limit: limit ? parseInt(limit as string) : undefined,
       },
       {
-        type: type as string,
-        statut: statut as string,
+        type,
+        statut,
         bienId: bienId as string,
         dateDebut: dateDebut ? new Date(dateDebut as string) : undefined,
         dateFin: dateFin ? new Date(dateFin as string) : undefined,
@@ -72,13 +89,20 @@ export const getTransactionDetail = async (req: Request, res: Response): Promise
 
 // ─── Admin ────────────────────────────────────────────────────────────────────
 
+
 export const getAdminHistorique = async (req: Request, res: Response): Promise<void> => {
-  const { page, limit, type, statut, proprietaireId, dateDebut, dateFin, search, anomalie } = req.query;
+  const { page, limit, proprietaireId, dateDebut, dateFin, search, anomalie } = req.query;
+  const filtres = filtresSchema.safeParse({ type: req.query.type || undefined, statut: req.query.statut || undefined });
+  if (!filtres.success) {
+    res.status(StatusCodes.BAD_REQUEST).json(jsonResponse({ status: "fail", message: "Filtre de type ou de statut invalide." }));
+    return;
+  }
+  const { type, statut } = filtres.data;
   const result = await TransactionService.getAdminHistoriqueTransactions(
     { page: page ? parseInt(page as string) : undefined, limit: limit ? parseInt(limit as string) : undefined },
     {
-      type: type as string | undefined,
-      statut: statut as string | undefined,
+      type,
+      statut,
       proprietaireId: proprietaireId as string | undefined,
       dateDebut: dateDebut ? new Date(dateDebut as string) : undefined,
       dateFin: dateFin ? new Date(dateFin as string) : undefined,

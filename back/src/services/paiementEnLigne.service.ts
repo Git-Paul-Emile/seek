@@ -1,5 +1,6 @@
 import { StatusCodes } from "http-status-codes";
 import { AppError } from "../utils/AppError.js";
+import { signalerErreur } from "../utils/monitoring.js";
 import {
   getPaymentGateway,
   PaymentProviderError,
@@ -75,6 +76,7 @@ const lireChaine = (metadata: Record<string, unknown>, cle: string): string | nu
 const libererTransactionEnAttente = async (
   enAttente: TransactionPaiement,
   deps: DependancesPaiementEnLigne,
+  motif: string,
 ): Promise<void> => {
   const maintenant = deps.maintenant();
   const sessionId = lireChaine(enAttente.metadata, "checkout_session_id");
@@ -94,8 +96,17 @@ const libererTransactionEnAttente = async (
     }
   }
 
-  await deps.repository.cloturerSiEnAttente(enAttente.id, { statut: "ANNULE", motif: "session_remplacee", date: maintenant });
+  await deps.repository.cloturerSiEnAttente(enAttente.id, { statut: "ANNULE", motif, date: maintenant });
 };
+
+/** Clé de verrou d'une intention de paiement : la même échéance ou la même annonce donne la même clé. */
+const cleIntention = (critere: DemandeSessionPaiement["critere"]): string =>
+  ["paiement-en-ligne", critere.types.join(","), critere.echeanceId, critere.bienId, critere.locataireId, critere.proprietaireId]
+    .map((partie) => partie ?? "")
+    .join(":");
+
+/** Une libération suivie d'une nouvelle réservation suffit ; au-delà, une autre demande concurrente est en cours. */
+const ESSAIS_RESERVATION = 2;
 
 const peutReutiliser = (
   enAttente: TransactionPaiement,
@@ -125,15 +136,26 @@ export const ouvrirSessionPaiement = async (
     throw new AppError("Le paiement en ligne n'est pas encore configuré.", StatusCodes.SERVICE_UNAVAILABLE);
   }
   const provider = deps.gateway.providerName;
+  const verrou = cleIntention(demande.critere);
 
-  const enAttente = await deps.repository.trouverEnAttente({ ...demande.critere, provider });
-  if (enAttente) {
-    const checkoutUrl = peutReutiliser(enAttente, demande, deps.maintenant());
-    if (checkoutUrl) return { transactionId: enAttente.id, checkoutUrl, reutilisee: true };
-    await libererTransactionEnAttente(enAttente, deps);
+  let transaction: TransactionPaiement | null = null;
+  for (let essai = 0; essai < ESSAIS_RESERVATION && !transaction; essai += 1) {
+    const reservation = await deps.repository.reserverIntention(
+      verrou,
+      { ...demande.critere, provider },
+      { ...demande.transaction, provider },
+    );
+    if ("creee" in reservation) {
+      transaction = reservation.creee;
+      break;
+    }
+    const checkoutUrl = peutReutiliser(reservation.existante, demande, deps.maintenant());
+    if (checkoutUrl) return { transactionId: reservation.existante.id, checkoutUrl, reutilisee: true };
+    await libererTransactionEnAttente(reservation.existante, deps, "session_remplacee");
   }
-
-  const transaction = await deps.repository.creer({ ...demande.transaction, provider });
+  if (!transaction) {
+    throw new AppError("Une session de paiement est déjà en préparation. Réessayez dans quelques instants.", StatusCodes.CONFLICT);
+  }
 
   try {
     const { construireReturnUrl, ...checkout } = demande.checkout;
@@ -149,6 +171,14 @@ export const ouvrirSessionPaiement = async (
     return { transactionId: transaction.id, checkoutUrl: session.checkoutUrl, reutilisee: false };
   } catch (error) {
     const refusExplicite = error instanceof PaymentProviderError && error.outcome === "NOT_CREATED";
+    if (error instanceof PaymentProviderError) {
+      signalerErreur(error, "paiement.creation_session_echec", {
+        transactionId: transaction.id,
+        issue: error.outcome,
+        httpStatus: error.detail.httpStatus,
+        code: error.detail.code,
+      });
+    }
     // Sans refus explicite, la session existe peut-être : ANNULE libère l'intention,
     // et un succès tardif reste crédité (voir paiementConfirmation.service.ts).
     await deps.repository.cloturerSiEnAttente(transaction.id, {
@@ -157,5 +187,20 @@ export const ouvrirSessionPaiement = async (
       date: deps.maintenant(),
     });
     throw error;
+  }
+};
+
+/**
+ * Avant un règlement en espèces : ferme les pages de paiement en ligne encore ouvertes pour ces échéances,
+ * pour qu'un paiement en ligne tardif ne s'ajoute pas aux espèces.
+ * Lève une erreur 409 si l'une d'elles a peut-être déjà été payée.
+ */
+export const fermerPaiementsEnLigneEnAttente = async (
+  echeanceIds: string[],
+  deps: DependancesPaiementEnLigne = dependancesParDefaut(),
+): Promise<void> => {
+  const enAttente = await deps.repository.listerEnAttentePourEcheances(deps.gateway.providerName, echeanceIds);
+  for (const transaction of enAttente) {
+    await libererTransactionEnAttente(transaction, deps, "remplace_par_especes");
   }
 };
