@@ -109,9 +109,8 @@ function FormulaireQuartier({ initial, paysList, onClose }: { initial?: Quartier
           <Input value={nom} onChange={(event) => setNom(event.target.value)} placeholder="Almadies" />
         </FormField>
         <div className="grid gap-5 sm:grid-cols-2">
-          <FormField label="Latitude" error={erreurs.latitude}>
+          <FormField label="Latitude" error={erreurs.latitude} help="Facultative si aucune coordonnée fiable n'est disponible.">
             <Input inputMode="decimal" value={latitude} onChange={(event) => setLatitude(event.target.value)} placeholder="14.716677" className="font-mono" />
-            <span className="mt-1 block text-caption text-texte2">Facultative si aucune coordonnée fiable n'est disponible.</span>
           </FormField>
           <FormField label="Longitude" error={erreurs.longitude}>
             <Input inputMode="decimal" value={longitude} onChange={(event) => setLongitude(event.target.value)} placeholder="-17.467686" className="font-mono" />

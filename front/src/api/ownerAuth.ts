@@ -137,7 +137,8 @@ export const getVerificationStatusApi = () =>
 
 export interface DiditSession {
   sessionId: string;
-  url: string;
+  /** null : Didit a déjà rendu sa décision, il n'y a rien à reprendre. */
+  url: string | null;
   diditStatus: string;
 }
 

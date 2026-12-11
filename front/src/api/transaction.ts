@@ -34,9 +34,10 @@ export interface Transaction {
   locataireId?: string;
   note?: string;
   metadata?: {
-    formuleId?: string;
-    formuleNom?: string;
-    dureeJours?: number;
+    // Clés écrites par le back (paiementEnLigne / premium.service) : snake_case.
+    formule_id?: string;
+    formule_nom?: string;
+    duree_jours?: number;
     /** Écart détecté à la confirmation d'un paiement en ligne, à traiter par un administrateur. */
     anomalie?: AnomaliePaiement;
   };

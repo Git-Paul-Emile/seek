@@ -34,8 +34,8 @@ const STATUTS: Record<string, { tone: StatusTone; label: string }> = {
 const typeDe = (t: Transaction) => TYPES[t.type] ?? { label: t.type, entree: false };
 const statutDe = (t: Transaction) => STATUTS[t.statut] ?? { tone: "neutre" as const, label: t.statut };
 const referenceDe = (t: Transaction) =>
-  (t.type === "PAIEMENT_PREMIUM" || t.type === "PAIEMENT_PROMOTION") && t.metadata?.formuleNom
-    ? t.metadata.formuleNom
+  (t.type === "PAIEMENT_PREMIUM" || t.type === "PAIEMENT_PROMOTION") && t.metadata?.formule_nom
+    ? t.metadata.formule_nom
     : t.transactionId ?? t.id.slice(0, 8).toUpperCase();
 const dateCourte = (date: string) => new Date(date).toLocaleDateString("fr-FR");
 
@@ -59,8 +59,8 @@ function Detail({ transaction }: { transaction: Transaction }) {
   ];
   if (transaction.bien) lignes.push(["Bien", transaction.bien.titre]);
   if (transaction.locataire) lignes.push(["Locataire", `${transaction.locataire.prenom} ${transaction.locataire.nom}`]);
-  if (transaction.metadata?.dureeJours) {
-    lignes.push(["Durée", `${transaction.metadata.dureeJours} jour${transaction.metadata.dureeJours > 1 ? "s" : ""}`]);
+  if (transaction.metadata?.duree_jours) {
+    lignes.push(["Durée", `${transaction.metadata.duree_jours} jour${transaction.metadata.duree_jours > 1 ? "s" : ""}`]);
   }
   return (
     <dl className="divide-y divide-filet">

@@ -205,8 +205,21 @@ class SocketService {
   }
 
   private joinRoom(room: string, event: string, value?: string): void {
+    const nouvelle = !this.rooms.has(room);
     this.rooms.add(room);
-    if (this.socket?.connected) this.socket.emit(event, value);
+    if (!this.socket?.connected) return;
+    // Le serveur vérifie les droits avec les cookies de la poignée de main. Après une connexion
+    // au compte, ces cookies sont nouveaux : on renouvelle la poignée de main, puis restoreRooms rejoint les rooms.
+    if (nouvelle) {
+      this.renouvelerConnexion();
+      return;
+    }
+    this.socket.emit(event, value);
+  }
+
+  private renouvelerConnexion(): void {
+    this.socket?.disconnect();
+    this.socket?.connect();
   }
 
   private leaveRoom(room: string, event: string, value?: string): void {

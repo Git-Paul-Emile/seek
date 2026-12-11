@@ -22,7 +22,10 @@ const STATUTS: Record<Statut, { label: string; tone: StatusTone; texte: string }
   REJECTED: { label: "Refusée", tone: "alerte", texte: "Didit n'a pas pu confirmer votre identité. Vous pouvez recommencer la vérification." },
 };
 
-function FormulaireDidit() {
+/** Statut Didit pendant lequel une décision est attendue : rien à reprendre côté propriétaire. */
+const STATUT_DIDIT_EN_EXAMEN = "In Review";
+
+function FormulaireDidit({ reprise }: { reprise: boolean }) {
   const [consentement, setConsentement] = useState(false);
   const [erreur, setErreur] = useState<string>();
   const idConsentement = useId();
@@ -35,7 +38,13 @@ function FormulaireDidit() {
     }
     setErreur(undefined);
     demarrer.mutate(true, {
-      onSuccess: ({ data }) => window.location.assign(data.data.url),
+      onSuccess: ({ data }) => {
+        if (data.data.url) {
+          window.location.assign(data.data.url);
+          return;
+        }
+        toast.success("Votre statut de vérification a été mis à jour.");
+      },
       onError: () => toast.error("Didit n'a pas pu démarrer la vérification. Réessayez dans quelques instants."),
     });
   };
@@ -44,7 +53,11 @@ function FormulaireDidit() {
     <div className="mt-6 space-y-5 border-t border-filet pt-6">
       <div className="rounded-control bg-surface p-4 text-body-m text-texte2">
         <p className="font-semibold text-encre">Vérification sécurisée par Didit</p>
-        <p className="mt-1">Vous serez redirigé vers Didit pour confirmer votre identité. Seek conserve le statut et la référence de session ; vos documents restent chez Didit.</p>
+        <p className="mt-1">
+          {reprise
+            ? "Vous reprendrez la vérification là où vous l'aviez laissée. Si elle a expiré, une nouvelle vérification démarrera."
+            : "Vous serez redirigé vers Didit pour confirmer votre identité. Seek conserve le statut et la référence de session ; vos documents restent chez Didit."}
+        </p>
       </div>
       <div>
         <label htmlFor={idConsentement} className="flex cursor-pointer items-start gap-3 text-body-m text-encre">
@@ -73,7 +86,7 @@ function FormulaireDidit() {
       </div>
       <Button className="w-full sm:w-auto" onClick={lancerVerification} disabled={demarrer.isPending}>
         {demarrer.isPending ? <Loader2 aria-hidden className="animate-spin" /> : <ShieldCheck aria-hidden />}
-        {demarrer.isPending ? "Préparation de la vérification…" : "Continuer avec Didit"}
+        {demarrer.isPending ? "Préparation de la vérification…" : reprise ? "Reprendre la vérification" : "Continuer avec Didit"}
         {!demarrer.isPending && <ExternalLink aria-hidden className="size-4" />}
       </Button>
     </div>
@@ -89,7 +102,9 @@ export default function OwnerVerification() {
   const texteStatut = statut === "PENDING" && !didit
     ? "Un administrateur examine vos documents. Vous serez prévenu de sa décision."
     : texte;
-  const peutDemarrer = statut === "NOT_VERIFIED" || statut === "REJECTED";
+  // Une vérification Didit abandonnée en cours de route reste « En attente » : le propriétaire doit pouvoir la reprendre.
+  const peutReprendre = statut === "PENDING" && didit && status?.documents?.diditStatus !== STATUT_DIDIT_EN_EXAMEN;
+  const peutDemarrer = statut === "NOT_VERIFIED" || statut === "REJECTED" || peutReprendre;
 
   const annulerDemande = () =>
     annuler.mutate(undefined, {
@@ -129,7 +144,7 @@ export default function OwnerVerification() {
               Annuler la demande
             </Button>
           )}
-          {peutDemarrer && <FormulaireDidit />}
+          {peutDemarrer && <FormulaireDidit reprise={peutReprendre} />}
         </section>
       )}
     </div>

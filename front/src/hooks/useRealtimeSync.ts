@@ -62,6 +62,9 @@ export function useOwnerRealtimeSync(proprietaireId?: string) {
         if (data.proprietaireId !== proprietaireId) return;
         qc.invalidateQueries({ queryKey: ["transactions"] });
         qc.invalidateQueries({ queryKey: ["badge-count"] });
+        // Un paiement de mise en avant confirmé change le statut de l'annonce.
+        if (data.bienId) qc.invalidateQueries({ queryKey: ["promotion-status", data.bienId] });
+        qc.invalidateQueries({ queryKey: ["places-mise-en-avant"] });
       }),
     ];
 
@@ -126,7 +129,8 @@ export function useLocataireRealtimeSync(locataireId?: string) {
       // Bail mis à jour (paiement confirmé, bail terminé, etc.)
       socketService.on(SOCKET_EVENTS.BAIL_UPDATED, (data) => {
         qc.invalidateQueries({ queryKey: ["bail", data.bienId] });
-        qc.invalidateQueries({ queryKey: ["echeancier"] });
+        qc.invalidateQueries({ queryKey: ["locataire-echeancier"] });
+        qc.invalidateQueries({ queryKey: ["locataire-historique"] });
         qc.invalidateQueries({ queryKey: ["locataire-notifications"] });
       }),
 

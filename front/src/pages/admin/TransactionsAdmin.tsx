@@ -33,16 +33,24 @@ const TAILLE_PAGE = 20;
 const NB_COLONNES = 7;
 const DELAI_RECHERCHE_MS = 300;
 
+// Valeurs de l'énumération TypePaiement du back (prisma/schema.prisma) : le filtre les envoie telles quelles.
 const TYPE_LABELS: Record<string, string> = {
-  LOYER: "Loyer",
-  PREMIUM: "Premium",
-  CAUTION: "Caution",
+  PAIEMENT_LOYER: "Loyer",
+  PAIEMENT_PREMIUM: "Mise en avant",
+  PAIEMENT_PROMOTION: "Promotion",
+  MISE_EN_AVANT: "Mise en avant (ancienne)",
+  RESTITUTION_CAUTION: "Restitution de caution",
+  REMBOURSEMENT: "Remboursement",
+  COMMISSION_LOYER: "Commission sur loyer",
+  PAIEMENT_CANAUX_NOTIFICATION: "Canaux de notification",
 };
 
+// Valeurs de l'énumération StatutTransaction du back.
 const STATUT_TRANSACTION: Record<string, { label: string; tone: StatusTone }> = {
   CONFIRME: { label: "Confirmée", tone: "positif" },
   EN_ATTENTE: { label: "En attente", tone: "attente" },
-  ECHOUE: { label: "Échouée", tone: "arret" },
+  ECHEC: { label: "Échouée", tone: "arret" },
+  ANNULE: { label: "Annulée", tone: "neutre" },
   REMBOURSE: { label: "Remboursée", tone: "neutre" },
 };
 
@@ -134,7 +142,7 @@ function DetailTransaction({ transaction, onClose }: { transaction: Transaction;
             {transaction.locataire.prenom} {transaction.locataire.nom} · {transaction.locataire.telephone}
           </LigneDetail>
         )}
-        {transaction.metadata?.formuleNom && <LigneDetail libelle="Formule premium">{transaction.metadata.formuleNom}</LigneDetail>}
+        {transaction.metadata?.formule_nom && <LigneDetail libelle="Formule premium">{transaction.metadata.formule_nom}</LigneDetail>}
         {transaction.metadata?.anomalie && (
           <LigneDetail libelle="Anomalie">
             <span className="block font-semibold">{ANOMALIE_LABELS[transaction.metadata.anomalie.code] ?? transaction.metadata.anomalie.code}</span>
@@ -233,11 +241,7 @@ export default function TransactionsAdmin() {
             setPage(1);
           }}
           placeholder="Tous les statuts"
-          options={[
-            { value: "CONFIRME", label: "Confirmée" },
-            { value: "EN_ATTENTE", label: "En attente" },
-            { value: "ECHOUE", label: "Échouée" },
-          ]}
+          options={Object.entries(STATUT_TRANSACTION).map(([valeur, { label }]) => ({ value: valeur, label }))}
           />
         </div>
         <Switch
