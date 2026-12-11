@@ -9,7 +9,9 @@ import { useSuiviRetourPaiement } from "@/hooks/useSuiviRetourPaiement";
 import type { Echeance, StatutPaiement } from "@/api/bail";
 import LocatairePayModal from "@/components/locataire/LocatairePayModal";
 import { useQuittancesTelechargement } from "@/components/locataire/useQuittancesTelechargement";
-import { echeancesARegler, libelleMois, resteARegler, STATUT_PAIEMENT } from "@/components/locataire/paiementStatut";
+import { echeancesARegler, libelleMois, resteARegler, retardsARegler, STATUT_PAIEMENT } from "@/components/locataire/paiementStatut";
+import { BandeauLoyersEnRetard } from "@/components/locataire/BandeauLoyersEnRetard";
+import { messageErreurApi } from "@/lib/erreurApi";
 import { SkDetailSections } from "@/components/ui/Skeleton";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/Chip";
@@ -106,7 +108,23 @@ export default function PaiementsLocatairePage() {
   const compter = (statut: Filtre) =>
     statut === "TOUT" ? echeancier.length : echeancier.filter((e) => e.statut === statut).length;
   const solde = echeancier.filter(resteARegler).reduce((somme, e) => somme + e.montant, 0);
-  const prochain = echeancesARegler(echeancier)[0];
+  const aReglerDansLOrdre = echeancesARegler(echeancier);
+  const prochain = aReglerDansLOrdre[0];
+  const retards = retardsARegler(echeancier);
+  // On paie dans l'ordre : chaque mois à régler attend le précédent.
+  const moisPrecedentARegler = new Map(aReglerDansLOrdre.map((echeance, index) => [echeance.id, aReglerDansLOrdre[index - 1]]));
+  // La demande en cours : seul le bouton qui l'a lancée affiche le chargement.
+  const demandeEnCours = payerMobileMoney.isPending ? payerMobileMoney.variables : undefined;
+  const payerEnLigneDesactive = !locataire?.email || payerMobileMoney.isPending;
+
+  const payerEnLigne = (echeanceId: string, nombreMois = 1) =>
+    payerMobileMoney.mutate(
+      { echeanceId, nombreMois },
+      {
+        onSuccess: (resultat) => window.location.assign(resultat.checkoutUrl),
+        onError: (error) => toast.error(messageErreurApi(error, "La session Mobile Money n'a pas pu être créée. Réessayez.")),
+      },
+    );
   const nbPayes = compter("PAYE");
   const avecQuittance = echeancier.filter(quittances.disponible);
   const lignes = echeancier
@@ -174,6 +192,18 @@ export default function PaiementsLocatairePage() {
         </ul>
       </details>
 
+      {retards.length >= 2 && (
+        <BandeauLoyersEnRetard
+          retards={retards}
+          enCours={demandeEnCours !== undefined && (demandeEnCours.nombreMois ?? 1) > 1}
+          desactive={payerEnLigneDesactive}
+          onPayer={() => {
+            const premierRetard = retards[0];
+            if (premierRetard) payerEnLigne(premierRetard.id, retards.length);
+          }}
+        />
+      )}
+
       <section aria-labelledby="titre-loyers">
         <h2 id="titre-loyers" className="sr-only">
           Mes loyers
@@ -201,6 +231,10 @@ export default function PaiementsLocatairePage() {
                 echeance.sourceEnregistrement === "PROPRIETAIRE" &&
                 !echeance.confirmeParLocataire;
               const confirmationEnCours = confirmerEspeces.isPending && confirmerEspeces.variables?.echeanceId === echeance.id;
+              const aRegler = resteARegler(echeance);
+              const moisPrecedent = moisPrecedentARegler.get(echeance.id);
+              const paiementEnCours =
+                demandeEnCours?.echeanceId === echeance.id && (demandeEnCours.nombreMois ?? 1) === 1;
               return (
                 <li
                   key={echeance.id}
@@ -221,22 +255,14 @@ export default function PaiementsLocatairePage() {
                     <StatusBadge tone={statut.tone}>{statut.label}</StatusBadge>
                   </div>
                   <div className="flex flex-wrap items-center gap-2 md:justify-end">
-                    {!(["PAYE", "ANNULE", "EN_ATTENTE_CONFIRMATION"] as StatutPaiement[]).includes(echeance.statut) && (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        disabled={!locataire?.email || payerMobileMoney.isPending}
-                        onClick={() => payerMobileMoney.mutate(
-                          { echeanceId: echeance.id },
-                          {
-                            onSuccess: (resultat) => window.location.assign(resultat.checkoutUrl),
-                            onError: () => toast.error("La session Mobile Money n'a pas pu être créée. Réessayez."),
-                          },
-                        )}
-                      >
-                        {payerMobileMoney.isPending ? <Loader2 aria-hidden className="animate-spin" /> : <Smartphone aria-hidden />}
-                        Payer en ligne
+                    {aRegler && !moisPrecedent && (
+                      <Button size="sm" variant="outline" disabled={payerEnLigneDesactive} onClick={() => payerEnLigne(echeance.id)}>
+                        {paiementEnCours ? <Loader2 aria-hidden className="animate-spin" /> : <Smartphone aria-hidden />}
+                        {paiementEnCours ? "Redirection…" : "Payer en ligne"}
                       </Button>
+                    )}
+                    {aRegler && moisPrecedent && (
+                      <p className="text-caption text-texte2">Après {libelleMois(moisPrecedent.dateEcheance).toLowerCase()}</p>
                     )}
                     {aConfirmer && (
                       <Button size="sm" onClick={() => confirmer(echeance)} disabled={confirmationEnCours}>

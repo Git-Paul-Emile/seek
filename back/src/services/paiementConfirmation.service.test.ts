@@ -115,6 +115,34 @@ describe("confirmation d'un paiement de loyer", () => {
   });
 });
 
+describe("paiement de plusieurs mois en une fois", () => {
+  it("passe toutes les échéances payées en attente de confirmation", async () => {
+    repository.echeances.set("echeance-2", { id: "echeance-2", statut: "EN_RETARD", reference: null });
+    const transaction = transactionLiee({ montant: 100000, metadata: { echeance_ids: ["echeance-1", "echeance-2"] } });
+    gateway.paiementReussi("pay-1", "100000.00");
+
+    await traiterEvenementPaiement(succes(), deps);
+
+    expect(repository.statut(transaction.id)).toBe("CONFIRME");
+    expect(repository.echeances.get("echeance-1")?.statut).toBe("EN_ATTENTE_CONFIRMATION");
+    expect(repository.echeances.get("echeance-2")?.statut).toBe("EN_ATTENTE_CONFIRMATION");
+    expect(repository.anomalie(transaction.id)).toBeUndefined();
+    expect(repository.messagesProprietaire[0]?.corps).toContain("2 échéances");
+  });
+
+  it("crédite les mois encore dus et signale ceux déjà réglés entre-temps", async () => {
+    repository.echeances.set("echeance-2", { id: "echeance-2", statut: "PAYE", reference: "especes" });
+    const transaction = transactionLiee({ montant: 100000, metadata: { echeance_ids: ["echeance-1", "echeance-2"] } });
+    gateway.paiementReussi("pay-1", "100000.00");
+
+    await traiterEvenementPaiement(succes(), deps);
+
+    expect(repository.echeances.get("echeance-1")?.statut).toBe("EN_ATTENTE_CONFIRMATION");
+    expect(repository.echeances.get("echeance-2")?.statut).toBe("PAYE");
+    expect(repository.anomalie(transaction.id)?.detail).toContain("1 échéance(s) sur 2");
+  });
+});
+
 describe("doubles paiements et essais refusés", () => {
   it("signale un double paiement quand l'échéance est déjà réglée en attente de confirmation", async () => {
     repository.echeances.set("echeance-1", { id: "echeance-1", statut: "EN_ATTENTE_CONFIRMATION", reference: "pay-0" });

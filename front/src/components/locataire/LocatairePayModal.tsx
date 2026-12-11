@@ -10,6 +10,7 @@ import { FormField } from "@/components/ui/FormField";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { formatFcfa } from "@/lib/fcfa";
+import { messageErreurApi } from "@/lib/erreurApi";
 import { cn } from "@/lib/utils";
 import { echeancesARegler, jourMois, libelleMois } from "./paiementStatut";
 
@@ -47,7 +48,8 @@ export default function LocatairePayModal({ echeancier, onClose }: LocatairePayM
   if (aRegler.length === 0) return null;
 
   const isSaspay = methode === "saspay";
-  const concernees = aRegler.slice(0, isSaspay ? 1 : nombreMois);
+  // Paiement en ligne ou espèces : on règle toujours les mois dans l'ordre, du plus ancien au plus récent.
+  const concernees = aRegler.slice(0, nombreMois);
   const total = concernees.reduce((somme, echeance) => somme + echeance.montant, 0);
   const premiere = concernees[0];
   const derniere = concernees[concernees.length - 1];
@@ -71,10 +73,10 @@ export default function LocatairePayModal({ echeancier, onClose }: LocatairePayM
 
     if (isSaspay) {
       payerMobileMoney.mutate(
-        { echeanceId: premiere.id },
+        { echeanceId: premiere.id, nombreMois: concernees.length },
         {
           onSuccess: (resultat) => window.location.assign(resultat.checkoutUrl),
-          onError: () => toast.error("La session de paiement n'a pas pu être créée. Réessayez."),
+          onError: (error) => toast.error(messageErreurApi(error, "La session de paiement n'a pas pu être créée. Réessayez.")),
         },
       );
       return;
@@ -114,7 +116,7 @@ export default function LocatairePayModal({ echeancier, onClose }: LocatairePayM
             <ReceiptText aria-hidden className="size-6" strokeWidth={1.75} />
           </span>
           <div className="min-w-0">
-            <p className="text-body-m text-texte2">{titloyerOuUnique(titreLoyer, isSaspay, premiere)}</p>
+            <p className="text-body-m text-texte2">{titreLoyer}</p>
             <p className="font-display text-h2 font-bold text-encre">{formatFcfa(total)}</p>
             <p className="text-body-m text-texte2">
               Échéance : {jourMois(premiere.dateEcheance)}
@@ -155,6 +157,42 @@ export default function LocatairePayModal({ echeancier, onClose }: LocatairePayM
           </div>
         </fieldset>
 
+        {maxMois > 1 && (
+          <div className="grid grid-cols-[1fr_auto] items-center gap-4">
+            <div>
+              <p className="text-body-m font-semibold text-encre">Nombre de mois réglés</p>
+              <p className="text-caption text-texte2">
+                {aRegler.length} loyer{aRegler.length > 1 ? "s" : ""} à régler, du plus ancien au plus récent
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="icon-sm"
+                aria-label="Un mois de moins"
+                disabled={nombreMois <= 1}
+                onClick={() => setNombreMois((n) => n - 1)}
+              >
+                <Minus aria-hidden />
+              </Button>
+              <output aria-live="polite" className="w-8 text-center text-title font-bold text-encre">
+                {nombreMois}
+              </output>
+              <Button
+                type="button"
+                variant="outline"
+                size="icon-sm"
+                aria-label="Un mois de plus"
+                disabled={nombreMois >= maxMois}
+                onClick={() => setNombreMois((n) => n + 1)}
+              >
+                <Plus aria-hidden />
+              </Button>
+            </div>
+          </div>
+        )}
+
         {isSaspay ? (
           <>
             <div className="rounded-card bg-surface p-4 text-body-m text-texte2">
@@ -170,42 +208,6 @@ export default function LocatairePayModal({ echeancier, onClose }: LocatairePayM
           </>
         ) : (
           <>
-            {maxMois > 1 && (
-              <div className="grid grid-cols-[1fr_auto] items-center gap-4">
-                <div>
-                  <p className="text-body-m font-semibold text-encre">Nombre de mois réglés</p>
-                  <p className="text-caption text-texte2">
-                    {aRegler.length} loyer{aRegler.length > 1 ? "s" : ""} à régler, du plus ancien au plus récent
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="icon-sm"
-                    aria-label="Un mois de moins"
-                    disabled={nombreMois <= 1}
-                    onClick={() => setNombreMois((n) => n - 1)}
-                  >
-                    <Minus aria-hidden />
-                  </Button>
-                  <output aria-live="polite" className="w-8 text-center text-title font-bold text-encre">
-                    {nombreMois}
-                  </output>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="icon-sm"
-                    aria-label="Un mois de plus"
-                    disabled={nombreMois >= maxMois}
-                    onClick={() => setNombreMois((n) => n + 1)}
-                  >
-                    <Plus aria-hidden />
-                  </Button>
-                </div>
-              </div>
-            )}
-
             <FormField label="Date de remise des espèces" error={erreurDate}>
               <Input
                 type="date"
@@ -231,17 +233,10 @@ export default function LocatairePayModal({ echeancier, onClose }: LocatairePayM
         >
           {enCours && <Loader2 aria-hidden className="animate-spin" />}
           {isSaspay
-            ? enCours ? "Redirection vers SASPay…" : "Payer avec SASPay"
+            ? enCours ? "Redirection vers SASPay…" : `Payer ${formatFcfa(total)} avec SASPay`
             : enCours ? "Envoi en cours…" : "Envoyer la confirmation"}
         </Button>
       </form>
     </SheetDialog>
   );
-}
-
-function titloyerOuUnique(titre: string, isSaspay: boolean, premiere: Echeance) {
-  if (isSaspay) {
-    return `Loyer de ${libelleMois(premiere.dateEcheance).toLowerCase()}`;
-  }
-  return titre;
 }

@@ -357,6 +357,7 @@ export const confirmerPaiementEspeces = async (req: Request, res: Response): Pro
 
 const initierPaiementSchema = z.object({
   echeanceId: z.string().min(1),
+  nombreMois: z.number().int().min(1).max(MobileMoneyService.MAX_MOIS_PAR_PAIEMENT_EN_LIGNE).default(1),
 });
 
 export const initierPaiement = async (req: Request, res: Response): Promise<void> => {
@@ -370,48 +371,7 @@ export const initierPaiement = async (req: Request, res: Response): Promise<void
     return;
   }
 
-  const { echeanceId } = parsed.data;
-  const locataireId = req.locataire.id;
-
-  // Récupérer l'échéance + bail + bien + propriétaire
-  const echeance = await prisma.echeancierLoyer.findUnique({
-    where: { id: echeanceId },
-    include: {
-      bail: {
-        include: {
-          bien: { select: { id: true, titre: true } },
-          proprietaire: { select: { id: true } },
-        },
-      },
-    },
-  });
-  if (!echeance) throw new AppError("Échéance introuvable", StatusCodes.NOT_FOUND);
-  if (echeance.locataireId !== locataireId) throw new AppError("Accès refusé", StatusCodes.FORBIDDEN);
-  if (echeance.statut === "PAYE" || echeance.statut === "ANNULE")
-    throw new AppError("Cette échéance est déjà soldée ou annulée", StatusCodes.BAD_REQUEST);
-  if (echeance.statut === "EN_ATTENTE_CONFIRMATION")
-    throw new AppError("Cette échéance a déjà été déclarée et attend une confirmation.", StatusCodes.CONFLICT);
-
-  // Les coordonnées sont lues depuis le compte, jamais depuis le formulaire de paiement.
-  const locataireDb = await prisma.locataire.findUnique({
-    where: { id: locataireId },
-    select: { telephone: true, email: true, prenom: true, nom: true },
-  });
-  if (!locataireDb) throw new AppError("Compte locataire introuvable.", StatusCodes.NOT_FOUND);
-
-  const result = await MobileMoneyService.initierPaiementMobileMoney({
-    montant: echeance.montant,
-    dateEcheance: echeance.dateEcheance,
-    emailPayeur: locataireDb.email ?? "",
-    nomPayeur: `${locataireDb.prenom} ${locataireDb.nom}`,
-    telephonePayeur: locataireDb.telephone,
-    echeanceId,
-    bailId: echeance.bailId,
-    bienId: echeance.bienId,
-    bienTitre: echeance.bail.bien.titre,
-    locataireId,
-    proprietaireId: echeance.proprietaireId,
-  });
+  const result = await MobileMoneyService.initierPaiementMobileMoney({ locataireId: req.locataire.id, ...parsed.data });
 
   res.status(StatusCodes.OK).json(
     jsonResponse({ status: "success", message: "Session de paiement créée", data: result })

@@ -112,13 +112,18 @@ export const getRappelsEcheanceApi = async (
 // ─── Locataire API ────────────────────────────────────────────────────────────
 
 export interface InitierPaiementPayload {
+  /** Première échéance réglée : la plus ancienne encore à régler (le serveur le vérifie). */
   echeanceId: string;
+  /** Nombre de mois consécutifs réglés en une fois, 1 par défaut. */
+  nombreMois?: number;
 }
 
 export interface InitierPaiementResult {
   transactionId: string;
   checkoutUrl: string;
   statut: "EN_ATTENTE";
+  nombreMois: number;
+  montant: number;
 }
 
 export const initierPaiementLocataireApi = async (

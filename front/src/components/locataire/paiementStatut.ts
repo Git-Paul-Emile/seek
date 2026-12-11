@@ -24,6 +24,16 @@ const parDateCroissante = (a: Echeance, b: Echeance) =>
 /** Échéances à régler, de la plus ancienne à la plus récente. */
 export const echeancesARegler = (echeancier: Echeance[]) => echeancier.filter(resteARegler).sort(parDateCroissante);
 
+/**
+ * Loyers en retard à régler en premier : on paie dans l'ordre, donc seuls les retards
+ * consécutifs depuis le plus ancien peuvent être réglés ensemble.
+ */
+export const retardsARegler = (echeancier: Echeance[]) => {
+  const aRegler = echeancesARegler(echeancier);
+  const finRetards = aRegler.findIndex((echeance) => echeance.statut !== "EN_RETARD");
+  return finRetards === -1 ? aRegler : aRegler.slice(0, finRetards);
+};
+
 /** « Octobre 2026 ». */
 export const libelleMois = (date: string) => {
   const mois = format(new Date(date), "MMMM yyyy", { locale: fr });

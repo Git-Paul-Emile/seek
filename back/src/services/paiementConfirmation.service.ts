@@ -157,6 +157,15 @@ const lireSession = (transaction: TransactionPaiement): string | null => {
   return typeof sessionId === "string" && sessionId.length > 0 ? sessionId : null;
 };
 
+/** Échéances couvertes par un paiement de loyer : plusieurs mois peuvent être réglés en une fois. */
+const lireEcheancesPayees = (transaction: TransactionPaiement): string[] => {
+  const ids = transaction.metadata.echeance_ids;
+  if (Array.isArray(ids) && ids.length > 0 && ids.every((id) => typeof id === "string")) return ids as string[];
+  return transaction.echeanceId ? [transaction.echeanceId] : [];
+};
+
+const accorderMois = (nombre: number) => (nombre > 1 ? `${nombre} échéances` : "l'échéance");
+
 const appliquerLoyer = async (
   scope: PaiementTransactionScope,
   transaction: TransactionPaiement,
@@ -164,23 +173,24 @@ const appliquerLoyer = async (
   provider: string,
   maintenant: Date,
 ): Promise<AnomaliePaiement | null> => {
-  if (!transaction.echeanceId) {
+  const echeanceIds = lireEcheancesPayees(transaction);
+  if (echeanceIds.length === 0) {
     return creerAnomalie("METADONNEES_INVALIDES", "Paiement de loyer sans échéance associée.", maintenant);
   }
-  const echeanceMiseAJour = await scope.marquerEcheancePayeeEnLigne({
-    echeanceId: transaction.echeanceId,
-    paymentId,
-    modePaiement: provider,
-    date: maintenant,
-  });
 
-  if (echeanceMiseAJour) {
+  let misesAJour = 0;
+  for (const echeanceId of echeanceIds) {
+    if (await scope.marquerEcheancePayeeEnLigne({ echeanceId, paymentId, modePaiement: provider, date: maintenant })) misesAJour += 1;
+  }
+  const dejaReglees = echeanceIds.length - misesAJour;
+
+  if (misesAJour > 0) {
     await scope.creerMessageProprietaire({
       proprietaireId: transaction.proprietaireId,
       bailId: transaction.bailId,
       bienId: transaction.bienId,
       titre: "Paiement Mobile Money à confirmer",
-      corps: `Paiement Mobile Money validé par ${provider}. L'échéance attend la confirmation de réception du propriétaire.`,
+      corps: `Paiement Mobile Money validé par ${provider} pour ${accorderMois(misesAJour)}. Confirmez la réception pour solder ${misesAJour > 1 ? "ces loyers" : "ce loyer"}.`,
       type: TYPE_MESSAGE_LOYER,
     });
     if (transaction.locataireId) {
@@ -189,16 +199,16 @@ const appliquerLoyer = async (
         bailId: transaction.bailId,
         bienId: transaction.bienId,
         titre: "Paiement Mobile Money accepté",
-        corps: `${provider} a confirmé votre paiement. Votre échéance sera soldée après confirmation de réception par le propriétaire.`,
+        corps: `${provider} a confirmé votre paiement pour ${accorderMois(misesAJour)}. ${misesAJour > 1 ? "Elles seront soldées" : "Elle sera soldée"} après confirmation de réception par le propriétaire.`,
         type: TYPE_MESSAGE_LOYER,
       });
     }
-    return null;
   }
+  if (dejaReglees === 0) return null;
 
   const anomalie = creerAnomalie(
     "ECHEANCE_DEJA_SOLDEE",
-    "Paiement en ligne reçu pour une échéance déjà soldée, annulée, ou déjà réglée en attente de confirmation.",
+    `Paiement en ligne reçu pour ${dejaReglees} échéance(s) sur ${echeanceIds.length} déjà soldée(s), annulée(s), ou réglée(s) en attente de confirmation.`,
     maintenant,
   );
   await scope.creerMessageProprietaire({
@@ -206,7 +216,7 @@ const appliquerLoyer = async (
     bailId: transaction.bailId,
     bienId: transaction.bienId,
     titre: "Paiement en double pour une échéance",
-    corps: `Votre locataire a payé en ligne une échéance déjà réglée ou déclarée (référence ${paymentId}). Ce paiement en double doit lui être remboursé.`,
+    corps: `Votre locataire a payé en ligne ${accorderMois(dejaReglees)} déjà réglée(s) ou déclarée(s) (référence ${paymentId}). Ce paiement en double doit lui être remboursé.`,
     type: TYPE_MESSAGE_ANOMALIE,
   });
   if (transaction.locataireId) {
@@ -215,7 +225,7 @@ const appliquerLoyer = async (
       bailId: transaction.bailId,
       bienId: transaction.bienId,
       titre: "Paiement en double pour une échéance",
-      corps: `Votre paiement en ligne (référence ${paymentId}) concerne une échéance déjà réglée ou déclarée. Votre propriétaire a été prévenu pour le remboursement.`,
+      corps: `Votre paiement en ligne (référence ${paymentId}) couvre ${accorderMois(dejaReglees)} déjà réglée(s) ou déclarée(s). Votre propriétaire a été prévenu pour le remboursement.`,
       type: TYPE_MESSAGE_ANOMALIE,
     });
   }
