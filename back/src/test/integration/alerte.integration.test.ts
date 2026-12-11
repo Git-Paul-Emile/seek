@@ -6,7 +6,8 @@ import { creerAlerte, creerAlerteCompte } from '../../controllers/alerte.control
 // Mock du client Prisma
 vi.mock('../../generated/prisma/client.js', () => {
   return {
-    PrismaClient: vi.fn().mockImplementation(() => {
+    // Fonction classique (et non fléchée) : depuis Vitest 4, seule une telle implémentation peut être appelée avec `new`.
+    PrismaClient: vi.fn().mockImplementation(function () {
       return {
         alerte: {
           findFirst: vi.fn(),

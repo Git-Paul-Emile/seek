@@ -26,14 +26,14 @@ export default defineConfig({
   },
   resolve: {
     alias: {
-      '@': path.resolve(__dirname, './src'),
-      '@config': path.resolve(__dirname, './src/config'),
-      '@controllers': path.resolve(__dirname, './src/controllers'),
-      '@services': path.resolve(__dirname, './src/services'),
-      '@repositories': path.resolve(__dirname, './src/repositories'),
-      '@utils': path.resolve(__dirname, './src/utils'),
-      '@middlewares': path.resolve(__dirname, './src/middlewares'),
-      '@types': path.resolve(__dirname, './src/types')
+      '@': path.resolve(import.meta.dirname, './src'),
+      '@config': path.resolve(import.meta.dirname, './src/config'),
+      '@controllers': path.resolve(import.meta.dirname, './src/controllers'),
+      '@services': path.resolve(import.meta.dirname, './src/services'),
+      '@repositories': path.resolve(import.meta.dirname, './src/repositories'),
+      '@utils': path.resolve(import.meta.dirname, './src/utils'),
+      '@middlewares': path.resolve(import.meta.dirname, './src/middlewares'),
+      '@types': path.resolve(import.meta.dirname, './src/types')
     }
   }
 });

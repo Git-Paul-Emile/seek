@@ -179,15 +179,17 @@ export class BienSeeder implements Seeder {
         });
       }
 
-      if (randomBool(0.7)) {
+      // Un quartier sans coordonnées placerait les établissements près du point (0, 0) : on les omet.
+      const { latitude, longitude } = quartier;
+      if (latitude !== null && longitude !== null && randomBool(0.7)) {
         const etablissements = pickMany(ETABLISSEMENTS_TYPES, randomInt(2, 4));
         await prisma.etablissement.createMany({
           data: etablissements.map((type) => ({
             bienId: bien.id,
             type,
             nom: `${type} ${faker.location.street()}`,
-            latitude: quartier.latitude + (Math.random() - 0.5) * 0.02,
-            longitude: quartier.longitude + (Math.random() - 0.5) * 0.02,
+            latitude: latitude + (Math.random() - 0.5) * 0.02,
+            longitude: longitude + (Math.random() - 0.5) * 0.02,
             distance: Math.round(Math.random() * 3000) / 1000,
           })),
         });
