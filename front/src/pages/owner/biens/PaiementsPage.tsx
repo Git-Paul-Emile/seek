@@ -583,16 +583,21 @@ function LigneEcheance({
 }) {
   const cfg = STATUT_CFG[ech.statut] ?? STATUT_CFG.A_VENIR;
   const showRappelActions = ech.statut === "EN_RETARD" || ech.statut === "EN_ATTENTE";
-  // Confirmer réception : paiement hors plateforme ou capturé par SASPay, en attente du propriétaire
-  const peutConfirmer =
-    (ech.statut === "EN_ATTENTE_CONFIRMATION" || canDownload(ech.statut)) && ["LOCATAIRE", "SASPAY"].includes(ech.sourceEnregistrement ?? "") && !ech.confirmeParProprietaire;
+  // Confirmer réception : paiement déclaré par le locataire, ou ancien paiement SASPay resté en attente.
+  // Un paiement SASPay soldé (PAYE) a été vérifié auprès du prestataire : rien à confirmer.
+  const enAttenteDeConfirmation = ech.statut === "EN_ATTENTE_CONFIRMATION" && ["LOCATAIRE", "SASPAY"].includes(ech.sourceEnregistrement ?? "");
+  const declareParLocataire = canDownload(ech.statut) && ech.sourceEnregistrement === "LOCATAIRE";
+  const peutConfirmer = (enAttenteDeConfirmation || declareParLocataire) && !ech.confirmeParProprietaire;
   const quittance = canDownload(ech.statut) && Boolean(ech.datePaiement);
 
   const details = [
     ech.datePaiement
       ? `Payé le ${formatDateLongue(ech.datePaiement)}${ech.modePaiement ? ` · ${ech.modePaiement}` : ""}${ech.reference ? ` · Réf. ${ech.reference}` : ""}`
       : null,
-    ech.statut === "PAYE" && ech.sourceEnregistrement ? `Enregistré par ${ech.sourceEnregistrement === "LOCATAIRE" ? "le locataire" : "vous"}` : null,
+    ech.statut === "PAYE" && ech.sourceEnregistrement === "SASPAY" ? "Payé en ligne, vérifié par SASPay" : null,
+    ech.statut === "PAYE" && ech.sourceEnregistrement && ech.sourceEnregistrement !== "SASPAY"
+      ? `Enregistré par ${ech.sourceEnregistrement === "LOCATAIRE" ? "le locataire" : "vous"}`
+      : null,
     ech.confirmeParProprietaire && ech.dateConfirmation ? `Réception confirmée le ${formatDateLongue(ech.dateConfirmation)}` : null,
     ech.confirmeParLocataire ? "Confirmé par le locataire" : null,
     ech.statut === "EN_ATTENTE_CONFIRMATION" && ech.sourceEnregistrement === "LOCATAIRE" ? "Déclaré par le locataire, en attente de votre confirmation" : null,

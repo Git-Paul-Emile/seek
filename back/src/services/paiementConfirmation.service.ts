@@ -10,6 +10,7 @@ import {
 import { emitBadgeUpdate, emitBailUpdated, emitTransactionStatus } from "./socket.service.js";
 import { MAX_PLACES_MISE_EN_AVANT } from "../types/premium.types.js";
 import { signalerAlerte, signalerErreur } from "../utils/monitoring.js";
+import { genererQuittanceInterne } from "./quittance.service.js";
 
 /**
  * Confirmation des paiements en ligne, par webhook ou par réconciliation périodique.
@@ -51,6 +52,8 @@ export interface DependancesConfirmationPaiement {
   repository: PaiementRepository;
   maintenant: () => Date;
   notifierStatut: (transaction: TransactionPaiement, statut: StatutNotifie) => void;
+  /** Génère la quittance d'une échéance soldée (hors transaction base : la génération peut être longue). */
+  genererQuittance: (echeanceId: string) => Promise<void>;
 }
 
 /** Erreur transitoire : le webhook doit répondre non-2xx pour que le fournisseur le renvoie plus tard. */
@@ -83,6 +86,7 @@ const dependancesParDefaut = (): DependancesConfirmationPaiement => ({
   repository: paiementRepository,
   maintenant: () => new Date(),
   notifierStatut: notifierParDefaut,
+  genererQuittance: genererQuittanceInterne,
 });
 
 const journaliser = (niveau: "warn" | "error", evenement: string, contexte: Record<string, unknown>): void => {
@@ -172,16 +176,17 @@ const appliquerLoyer = async (
   paymentId: string,
   provider: string,
   maintenant: Date,
-): Promise<AnomaliePaiement | null> => {
+): Promise<{ anomalie: AnomaliePaiement | null; echeancesSoldees: string[] }> => {
   const echeanceIds = lireEcheancesPayees(transaction);
   if (echeanceIds.length === 0) {
-    return creerAnomalie("METADONNEES_INVALIDES", "Paiement de loyer sans échéance associée.", maintenant);
+    return { anomalie: creerAnomalie("METADONNEES_INVALIDES", "Paiement de loyer sans échéance associée.", maintenant), echeancesSoldees: [] };
   }
 
-  let misesAJour = 0;
+  const echeancesSoldees: string[] = [];
   for (const echeanceId of echeanceIds) {
-    if (await scope.marquerEcheancePayeeEnLigne({ echeanceId, paymentId, modePaiement: provider, date: maintenant })) misesAJour += 1;
+    if (await scope.marquerEcheancePayeeEnLigne({ echeanceId, paymentId, modePaiement: provider, date: maintenant })) echeancesSoldees.push(echeanceId);
   }
+  const misesAJour = echeancesSoldees.length;
   const dejaReglees = echeanceIds.length - misesAJour;
 
   if (misesAJour > 0) {
@@ -189,8 +194,8 @@ const appliquerLoyer = async (
       proprietaireId: transaction.proprietaireId,
       bailId: transaction.bailId,
       bienId: transaction.bienId,
-      titre: "Paiement Mobile Money à confirmer",
-      corps: `Paiement Mobile Money validé par ${provider} pour ${accorderMois(misesAJour)}. Confirmez la réception pour solder ${misesAJour > 1 ? "ces loyers" : "ce loyer"}.`,
+      titre: "Loyer payé en ligne",
+      corps: `Votre locataire a payé en ligne ${misesAJour > 1 ? `${misesAJour} loyers` : "son loyer"}. Le paiement a été vérifié par ${provider} : ${misesAJour > 1 ? "les échéances sont soldées" : "l'échéance est soldée"}.`,
       type: TYPE_MESSAGE_LOYER,
     });
     if (transaction.locataireId) {
@@ -198,13 +203,13 @@ const appliquerLoyer = async (
         locataireId: transaction.locataireId,
         bailId: transaction.bailId,
         bienId: transaction.bienId,
-        titre: "Paiement Mobile Money accepté",
-        corps: `${provider} a confirmé votre paiement pour ${accorderMois(misesAJour)}. ${misesAJour > 1 ? "Elles seront soldées" : "Elle sera soldée"} après confirmation de réception par le propriétaire.`,
+        titre: "Paiement reçu",
+        corps: `${provider} a confirmé votre paiement pour ${accorderMois(misesAJour)}. ${misesAJour > 1 ? "Vos quittances sont disponibles" : "Votre quittance est disponible"} dans Mes paiements.`,
         type: TYPE_MESSAGE_LOYER,
       });
     }
   }
-  if (dejaReglees === 0) return null;
+  if (dejaReglees === 0) return { anomalie: null, echeancesSoldees };
 
   const anomalie = creerAnomalie(
     "ECHEANCE_DEJA_SOLDEE",
@@ -229,7 +234,7 @@ const appliquerLoyer = async (
       type: TYPE_MESSAGE_ANOMALIE,
     });
   }
-  return anomalie;
+  return { anomalie, echeancesSoldees };
 };
 
 const lireFormule = (metadata: Record<string, unknown>) => {
@@ -297,7 +302,7 @@ const appliquerPaiementConfirme = async (
   paymentId: string,
   verification: PaymentVerification,
   deps: DependancesConfirmationPaiement,
-): Promise<{ confirme: boolean; anomalie: AnomaliePaiement | null }> => {
+): Promise<{ confirme: boolean; anomalie: AnomaliePaiement | null; echeancesSoldees: string[] }> => {
   const provider = deps.gateway.providerName;
   const estMiseEnAvant = TYPES_MISE_EN_AVANT.has(transaction.type);
 
@@ -315,17 +320,18 @@ const appliquerPaiementConfirme = async (
         paiement_montant_debite: verification.chargedAmount,
       },
     });
-    if (!confirme) return { confirme: false, anomalie: null };
+    if (!confirme) return { confirme: false, anomalie: null, echeancesSoldees: [] };
 
     let anomalie: AnomaliePaiement | null = null;
+    let echeancesSoldees: string[] = [];
     if (transaction.type === "PAIEMENT_LOYER") {
-      anomalie = await appliquerLoyer(scope, transaction, paymentId, provider, maintenant);
+      ({ anomalie, echeancesSoldees } = await appliquerLoyer(scope, transaction, paymentId, provider, maintenant));
     } else if (estMiseEnAvant) {
       anomalie = await appliquerMiseEnAvant(scope, transaction, paymentId, provider, maintenant);
       if (anomalie) await prevenirActivationImpossible(scope, transaction, paymentId);
     }
     if (anomalie) await scope.signalerAnomalie(transaction.id, anomalie);
-    return { confirme: true, anomalie };
+    return { confirme: true, anomalie, echeancesSoldees };
   }, estMiseEnAvant ? VERROU_PLACES_MISE_EN_AVANT : undefined);
 };
 
@@ -361,6 +367,10 @@ const confirmerPaiement = async (transaction: TransactionPaiement, paymentId: st
   if (!resultat.confirme) return false;
   deps.notifierStatut(transaction, "CONFIRME");
   if (resultat.anomalie) alerterAnomalie(transaction.id, resultat.anomalie);
+  // Après la transaction base : une quittance qui échoue ne doit pas annuler le paiement, elle reste regénérable.
+  for (const echeanceId of resultat.echeancesSoldees) {
+    await deps.genererQuittance(echeanceId).catch((error: unknown) => signalerErreur(error, "paiement.quittance_echec", { echeanceId }));
+  }
   return true;
 };
 

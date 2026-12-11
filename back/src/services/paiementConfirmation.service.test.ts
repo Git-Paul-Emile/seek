@@ -24,6 +24,7 @@ const minutesAvant = (minutes: number) => new Date(MAINTENANT.getTime() - minute
 let gateway: FakePaymentGateway;
 let repository: FakePaiementRepository;
 let notifications: Array<{ id: string; statut: StatutNotifie }>;
+let quittances: string[];
 let deps: DependancesConfirmationPaiement;
 
 const succes = (paymentId = "pay-1"): PaymentEvent => ({ type: "PAYMENT_SUCCEEDED", paymentId });
@@ -37,27 +38,32 @@ beforeEach(() => {
   gateway = new FakePaymentGateway();
   repository = new FakePaiementRepository();
   notifications = [];
+  quittances = [];
   deps = {
     gateway,
     repository,
     maintenant: () => MAINTENANT,
     notifierStatut: (transaction, statut) => notifications.push({ id: transaction.id, statut }),
+    genererQuittance: async (echeanceId) => {
+      quittances.push(echeanceId);
+    },
   };
   repository.echeances.set("echeance-1", { id: "echeance-1", statut: "EN_ATTENTE", reference: null });
 });
 
 describe("confirmation d'un paiement de loyer", () => {
-  it("crédite l'échéance et prévient les deux parties quand le paiement est vérifié", async () => {
+  it("solde l'échéance, génère la quittance et prévient les deux parties quand le paiement est vérifié", async () => {
     const transaction = transactionLiee();
     gateway.paiementReussi("pay-1", "50000.00");
 
     await traiterEvenementPaiement(succes(), deps);
 
     expect(repository.statut(transaction.id)).toBe("CONFIRME");
-    expect(repository.echeances.get("echeance-1")?.statut).toBe("EN_ATTENTE_CONFIRMATION");
+    expect(repository.echeances.get("echeance-1")?.statut).toBe("PAYE");
     expect(repository.messagesProprietaire).toHaveLength(1);
     expect(repository.messagesLocataire).toHaveLength(1);
     expect(notifications).toEqual([{ id: transaction.id, statut: "CONFIRME" }]);
+    expect(quittances).toEqual(["echeance-1"]);
   });
 
   it("rattache le paiement à sa transaction en interrogeant le statut des sessions récentes", async () => {
@@ -116,7 +122,7 @@ describe("confirmation d'un paiement de loyer", () => {
 });
 
 describe("paiement de plusieurs mois en une fois", () => {
-  it("passe toutes les échéances payées en attente de confirmation", async () => {
+  it("solde toutes les échéances payées et génère une quittance par mois", async () => {
     repository.echeances.set("echeance-2", { id: "echeance-2", statut: "EN_RETARD", reference: null });
     const transaction = transactionLiee({ montant: 100000, metadata: { echeance_ids: ["echeance-1", "echeance-2"] } });
     gateway.paiementReussi("pay-1", "100000.00");
@@ -124,10 +130,11 @@ describe("paiement de plusieurs mois en une fois", () => {
     await traiterEvenementPaiement(succes(), deps);
 
     expect(repository.statut(transaction.id)).toBe("CONFIRME");
-    expect(repository.echeances.get("echeance-1")?.statut).toBe("EN_ATTENTE_CONFIRMATION");
-    expect(repository.echeances.get("echeance-2")?.statut).toBe("EN_ATTENTE_CONFIRMATION");
+    expect(repository.echeances.get("echeance-1")?.statut).toBe("PAYE");
+    expect(repository.echeances.get("echeance-2")?.statut).toBe("PAYE");
     expect(repository.anomalie(transaction.id)).toBeUndefined();
-    expect(repository.messagesProprietaire[0]?.corps).toContain("2 échéances");
+    expect(repository.messagesProprietaire[0]?.corps).toContain("2 loyers");
+    expect(quittances).toEqual(["echeance-1", "echeance-2"]);
   });
 
   it("crédite les mois encore dus et signale ceux déjà réglés entre-temps", async () => {
@@ -137,9 +144,10 @@ describe("paiement de plusieurs mois en une fois", () => {
 
     await traiterEvenementPaiement(succes(), deps);
 
-    expect(repository.echeances.get("echeance-1")?.statut).toBe("EN_ATTENTE_CONFIRMATION");
+    expect(repository.echeances.get("echeance-1")?.statut).toBe("PAYE");
     expect(repository.echeances.get("echeance-2")?.statut).toBe("PAYE");
     expect(repository.anomalie(transaction.id)?.detail).toContain("1 échéance(s) sur 2");
+    expect(quittances).toEqual(["echeance-1"]);
   });
 });
 
@@ -341,5 +349,20 @@ describe("contrôle du montant", () => {
 
   it("refuse de créditer sans montant demandé lisible", () => {
     expect(controlerMontant({ montant: 50000, devise: "XOF" }, { ...verification, requestedAmount: null })?.code).toBe("MONTANT_NON_VERIFIABLE");
+  });
+});
+
+describe("quittance après paiement", () => {
+  it("garde le paiement confirmé même si la génération de la quittance échoue", async () => {
+    const transaction = transactionLiee();
+    gateway.paiementReussi("pay-1", "50000.00");
+    deps.genererQuittance = async () => {
+      throw new Error("Cloudinary indisponible");
+    };
+
+    await traiterEvenementPaiement(succes(), deps);
+
+    expect(repository.statut(transaction.id)).toBe("CONFIRME");
+    expect(repository.echeances.get("echeance-1")?.statut).toBe("PAYE");
   });
 });

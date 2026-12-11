@@ -109,7 +109,10 @@ export interface ConfirmationPaiement {
 export interface PaiementTransactionScope {
   /** Passe la transaction en CONFIRME si son statut est accepté. Retourne false si un autre traitement l'a déjà fait. */
   reclamerConfirmation(confirmation: ConfirmationPaiement): Promise<boolean>;
-  /** Retourne false si l'échéance est déjà soldée, annulée, ou réglée en attente de confirmation. */
+  /**
+   * Solde l'échéance (PAYE) : le paiement a été vérifié auprès du prestataire, aucune confirmation n'est attendue.
+   * Retourne false si l'échéance est déjà soldée, annulée, ou réglée en attente de confirmation.
+   */
   marquerEcheancePayeeEnLigne(params: { echeanceId: string; paymentId: string; modePaiement: string; date: Date }): Promise<boolean>;
   creerMessageProprietaire(message: MessageInterneProprietaire): Promise<void>;
   creerMessageLocataire(message: MessageInterneLocataire): Promise<void>;
@@ -201,13 +204,13 @@ const creerScope = (tx: Prisma.TransactionClient): PaiementTransactionScope => (
       // EN_ATTENTE_CONFIRMATION : déjà payée en ligne ou déclarée en espèces. Un nouveau paiement serait un doublon.
       where: { id: echeanceId, statut: { notIn: ["PAYE", "ANNULE", "EN_ATTENTE_CONFIRMATION"] } },
       data: {
-        statut: "EN_ATTENTE_CONFIRMATION",
+        statut: "PAYE",
         datePaiement: date,
         modePaiement,
         reference: paymentId,
         sourceEnregistrement: "SASPAY",
         confirmeParProprietaire: false,
-        dateConfirmation: null,
+        dateConfirmation: date,
       },
     });
     return updated.count === 1;

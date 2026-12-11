@@ -1088,24 +1088,28 @@ export const confirmerReceptionPaiement = async (
     },
   });
 
-  await syncTransactionLoyer({
-    proprietaireId,
-    bienId,
-    bailId,
-    echeanceId,
-    locataireId: echeance.locataireId,
-    dateEcheance: echeance.dateEcheance,
-    montant: echeance.montant,
-    statut: "CONFIRME",
-    modePaiement: echeance.modePaiement,
-    provider: echeance.modePaiement,
-    reference: echeance.reference,
-    note: echeance.note,
-    metadata: {
-      sourceEnregistrement: echeance.sourceEnregistrement ?? "LOCATAIRE",
-      confirmeParProprietaire: true,
-    },
-  });
+  // Un paiement en ligne a déjà sa transaction, confirmée par le prestataire et pouvant couvrir plusieurs mois :
+  // la resynchroniser écraserait son montant total par celui d'un seul mois, ou créerait un doublon pour les mois suivants.
+  if (echeance.sourceEnregistrement !== "SASPAY") {
+    await syncTransactionLoyer({
+      proprietaireId,
+      bienId,
+      bailId,
+      echeanceId,
+      locataireId: echeance.locataireId,
+      dateEcheance: echeance.dateEcheance,
+      montant: echeance.montant,
+      statut: "CONFIRME",
+      modePaiement: echeance.modePaiement,
+      provider: echeance.modePaiement,
+      reference: echeance.reference,
+      note: echeance.note,
+      metadata: {
+        sourceEnregistrement: echeance.sourceEnregistrement ?? "LOCATAIRE",
+        confirmeParProprietaire: true,
+      },
+    });
+  }
 
   // Si l'échéance vient de passer à PAYE, générer la quittance
   if (needsValidation) {

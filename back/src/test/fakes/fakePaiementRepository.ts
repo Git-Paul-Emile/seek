@@ -184,7 +184,7 @@ export class FakePaiementRepository implements PaiementRepository {
       marquerEcheancePayeeEnLigne: async ({ echeanceId, paymentId }) => {
         const echeance = this.echeances.get(echeanceId);
         if (!echeance || ["PAYE", "ANNULE", "EN_ATTENTE_CONFIRMATION"].includes(echeance.statut)) return false;
-        this.echeances.set(echeanceId, { ...echeance, statut: "EN_ATTENTE_CONFIRMATION", reference: paymentId });
+        this.echeances.set(echeanceId, { ...echeance, statut: "PAYE", reference: paymentId });
         return true;
       },
       creerMessageProprietaire: async (message) => {
