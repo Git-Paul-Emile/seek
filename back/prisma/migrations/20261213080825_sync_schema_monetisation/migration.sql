@@ -1,0 +1,2 @@
+-- AlterTable
+ALTER TABLE "Region" ALTER COLUMN "id" DROP DEFAULT;
