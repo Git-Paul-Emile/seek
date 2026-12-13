@@ -353,6 +353,34 @@ export const confirmerPaiementEspeces = async (req: Request, res: Response): Pro
   );
 };
 
+// ─── Signaler une erreur sur un paiement enregistré par le propriétaire ────────
+
+const signalerErreurPaiementSchema = z.object({
+  motif: z
+    .string({ error: "Décrivez l'erreur constatée" })
+    .trim()
+    .min(10, "Décrivez l'erreur en au moins 10 caractères")
+    .max(500, "500 caractères maximum"),
+});
+
+export const signalerErreurPaiement = async (req: Request, res: Response): Promise<void> => {
+  if (!req.locataire?.id) throw new AppError("Authentification requise", StatusCodes.UNAUTHORIZED);
+
+  const { echeanceId } = req.params as { echeanceId: string };
+  const parsed = signalerErreurPaiementSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(StatusCodes.BAD_REQUEST).json(
+      jsonResponse({ status: "fail", message: parsed.error.issues[0]?.message ?? "Données invalides", data: null })
+    );
+    return;
+  }
+
+  const resultat = await BailService.signalerErreurPaiementLocataire(req.locataire.id, echeanceId, parsed.data.motif);
+  res.status(StatusCodes.OK).json(
+    jsonResponse({ status: "success", message: "Erreur signalée à votre propriétaire", data: resultat })
+  );
+};
+
 // ─── Initier un paiement Mobile Money (locataire) ─────────────────────────────
 
 const initierPaiementSchema = z.object({

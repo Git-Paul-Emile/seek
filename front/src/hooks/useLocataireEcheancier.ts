@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   getLocataireEcheancierApi,
   payerEcheancesLocataireApi,
+  signalerErreurPaiementApi,
   getLocataireHistoriqueApi,
   supprimerCompteLocataireApi,
   type PayerEcheancesLocatairePayload,
@@ -21,6 +22,17 @@ export const usePayerEcheancesLocataire = () => {
   return useMutation({
     mutationFn: (payload: PayerEcheancesLocatairePayload) =>
       payerEcheancesLocataireApi(payload),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["locataire-echeancier"] });
+    },
+  });
+};
+
+export const useSignalerErreurPaiement = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ echeanceId, motif }: { echeanceId: string; motif: string }) =>
+      signalerErreurPaiementApi(echeanceId, motif),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["locataire-echeancier"] });
     },

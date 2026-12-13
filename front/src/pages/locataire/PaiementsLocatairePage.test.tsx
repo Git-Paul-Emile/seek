@@ -19,6 +19,7 @@ vi.mock("@/components/locataire/bailEnCours", () => ({
 vi.mock("@/hooks/useLocataireEcheancier", () => ({
   useLocataireEcheancier: () => ({ data: echeancier.data, isLoading: false }),
   useInitierPaiementMobileMoney: () => paiement,
+  useSignalerErreurPaiement: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 vi.mock("@/hooks/useBail", () => ({ useConfirmerPaiementEspeces: () => ({ mutate: vi.fn(), isPending: false }) }));
 vi.mock("@/hooks/useSuiviRetourPaiement", () => ({ useSuiviRetourPaiement: () => false }));
@@ -82,5 +83,32 @@ describe("page des paiements du locataire", () => {
     expect(within(ligneDuMois(`Septembre ${annee}`)).getByRole("button", { name: /redirection/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Payer les 2 loyers en ligne" })).toBeDisabled();
     expect(screen.getAllByText(/redirection/i)).toHaveLength(1);
+  });
+
+  it("propose de signaler une erreur sur un paiement enregistré par le propriétaire, et seulement celui-là", () => {
+    echeancier.data = [
+      { ...echeance("sept", 8, "PAYE"), sourceEnregistrement: "PROPRIETAIRE", modePaiement: "Espèces", datePaiement: `${annee}-09-06` },
+      { ...echeance("oct", 9, "PAYE"), sourceEnregistrement: "SASPAY", datePaiement: `${annee}-10-06` },
+    ];
+    afficher();
+
+    expect(within(ligneDuMois(`Septembre ${annee}`)).getByRole("button", { name: /signaler une erreur/i })).toBeInTheDocument();
+    expect(within(ligneDuMois(`Octobre ${annee}`)).queryByRole("button", { name: /signaler une erreur/i })).not.toBeInTheDocument();
+  });
+
+  it("indique qu'une erreur a déjà été signalée au lieu de reproposer le bouton", () => {
+    echeancier.data = [
+      {
+        ...echeance("sept", 8, "PAYE"),
+        sourceEnregistrement: "PROPRIETAIRE",
+        datePaiement: `${annee}-09-06`,
+        erreurSignalee: { motif: "Montant remis différent", date: `${annee}-09-07T10:00:00.000Z` },
+      },
+    ];
+    afficher();
+
+    const ligne = ligneDuMois(`Septembre ${annee}`);
+    expect(within(ligne).queryByRole("button", { name: /signaler une erreur/i })).not.toBeInTheDocument();
+    expect(within(ligne).getByText(/erreur signalée le/i)).toBeInTheDocument();
   });
 });

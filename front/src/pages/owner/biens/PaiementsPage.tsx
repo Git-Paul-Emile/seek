@@ -598,11 +598,12 @@ function LigneEcheance({
     ech.statut === "PAYE" && ech.sourceEnregistrement && ech.sourceEnregistrement !== "SASPAY"
       ? `Enregistré par ${ech.sourceEnregistrement === "LOCATAIRE" ? "le locataire" : "vous"}`
       : null,
-    ech.confirmeParProprietaire && ech.dateConfirmation ? `Réception confirmée le ${formatDateLongue(ech.dateConfirmation)}` : null,
+    ech.confirmeParProprietaire && ech.dateConfirmation && ech.sourceEnregistrement !== "PROPRIETAIRE" ? `Réception confirmée le ${formatDateLongue(ech.dateConfirmation)}` : null,
     ech.confirmeParLocataire ? "Confirmé par le locataire" : null,
     ech.statut === "EN_ATTENTE_CONFIRMATION" && ech.sourceEnregistrement === "LOCATAIRE" ? "Déclaré par le locataire, en attente de votre confirmation" : null,
     ech.statut === "EN_ATTENTE_CONFIRMATION" && ech.sourceEnregistrement === "SASPAY" ? "Paiement validé par SASPay, en attente de votre confirmation de réception" : null,
     ech.statut === "EN_ATTENTE_CONFIRMATION" && ech.sourceEnregistrement === "PROPRIETAIRE" ? "En attente de la confirmation du locataire" : null,
+    ech.erreurSignalee ? `Erreur signalée par le locataire le ${formatDateLongue(ech.erreurSignalee.date)} : « ${ech.erreurSignalee.motif} »` : null,
   ].filter((ligne): ligne is string => Boolean(ligne));
 
   return (

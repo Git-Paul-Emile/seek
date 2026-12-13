@@ -22,7 +22,8 @@
     "seed:geographie": "tsx prisma/seed-geographie.ts",
     "seed:temoignage": "tsx prisma/seed-temoignage.ts",
     "saspay:verifier": "tsx scripts/verifier-saspay.ts",
-    "sentry:verifier": "tsx --import ./src/instrument.ts scripts/verifier-sentry.ts"
+    "sentry:verifier": "tsx --import ./src/instrument.ts scripts/verifier-sentry.ts",
+    "didit:verifier": "tsx --import ./src/instrument.ts scripts/verifier-didit.ts"
   },
   "keywords": [],
   "author": "",

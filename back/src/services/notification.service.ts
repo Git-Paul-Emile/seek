@@ -465,21 +465,21 @@ export const envoyerPaiementEspecesLocataire = async (params: {
   proprietaireId: string;
   locataireId: string;
 }) => {
-  const lienConfirmation = `${FRONTEND_URL}/locataire/paiements`;
+  const lienPaiements = `${FRONTEND_URL}/locataire/paiements`;
   const nbMois = params.nombreMois && params.nombreMois > 1 ? ` (${params.nombreMois} mois)` : "";
   const contenu =
      `Bonjour ${params.locataireNom}, votre propriétaire a enregistré un paiement en espèces` +
      ` de ${params.montant.toLocaleString("fr-FR")} FCFA${nbMois}` +
      ` en date du ${new Date(params.datePaiement).toLocaleDateString("fr-FR")}` +
      (params.bienTitre ? ` pour ${params.bienTitre}` : "") +
-     `. Confirmez ce paiement ici : ${lienConfirmation} - SEEK Immobilier`;
+     `. Votre quittance est disponible ici : ${lienPaiements}. En cas d'erreur, signalez-la depuis cette page. - SEEK Immobilier`;
 
   return envoyerNotification({
     type: "PAIEMENT_ESPECES_LOCATAIRE",
     target: "locataire",
     telephone: params.locataireTelephone,
     email: params.locataireEmail,
-    sujet: "Paiement en espèces à confirmer",
+    sujet: "Paiement en espèces enregistré",
     contenu,
     echeanceId: params.echeanceId,
     bailId: params.bailId,

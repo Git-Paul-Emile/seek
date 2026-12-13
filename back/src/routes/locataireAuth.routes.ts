@@ -24,6 +24,7 @@ router.get("/contrat", authenticateLocataire, controllerWrapper(LocataireAuthCon
 router.post("/paiement/payer", authenticateLocataire, controllerWrapper(LocataireAuthController.payerEcheances));
 router.post("/paiement/initier", authenticateLocataire, limiteurStrict, controllerWrapper(LocataireAuthController.initierPaiement));
 router.patch("/paiement/:echeanceId/confirmer-especes", authenticateLocataire, controllerWrapper(LocataireAuthController.confirmerPaiementEspeces));
+router.post("/paiement/:echeanceId/signaler-erreur", authenticateLocataire, limiteurStrict, controllerWrapper(LocataireAuthController.signalerErreurPaiement));
 router.get("/quittances", authenticateLocataire, controllerWrapper(LocataireAuthController.getQuittances));
 
 router.get("/verification", authenticateLocataire, controllerWrapper(LocataireAuthController.getVerification));

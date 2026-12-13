@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Archive, Check, ChevronDown, Download, Eye, Loader2, Smartphone } from "lucide-react";
+import { Archive, Check, ChevronDown, Download, Eye, Flag, Loader2, Smartphone } from "lucide-react";
 import { toast } from "sonner";
 import { useConfirmerPaiementEspeces } from "@/hooks/useBail";
 import { useLocataireAuth } from "@/context/LocataireAuthContext";
@@ -8,6 +8,7 @@ import { useInitierPaiementMobileMoney, useLocataireEcheancier } from "@/hooks/u
 import { useSuiviRetourPaiement } from "@/hooks/useSuiviRetourPaiement";
 import type { Echeance, StatutPaiement } from "@/api/bail";
 import LocatairePayModal from "@/components/locataire/LocatairePayModal";
+import { SignalerErreurPaiementModal } from "@/components/locataire/SignalerErreurPaiementModal";
 import { useQuittancesTelechargement } from "@/components/locataire/useQuittancesTelechargement";
 import { echeancesARegler, libelleMois, resteARegler, retardsARegler, STATUT_PAIEMENT } from "@/components/locataire/paiementStatut";
 import { BandeauLoyersEnRetard } from "@/components/locataire/BandeauLoyersEnRetard";
@@ -82,6 +83,7 @@ export default function PaiementsLocatairePage() {
 
   const [filtre, setFiltre] = useState<Filtre>("TOUT");
   const [declarer, setDeclarer] = useState(false);
+  const [aSignaler, setASignaler] = useState<Echeance | null>(null);
 
   if (isLoading) return <SkDetailSections sections={3} />;
 
@@ -231,6 +233,9 @@ export default function PaiementsLocatairePage() {
                 echeance.sourceEnregistrement === "PROPRIETAIRE" &&
                 !echeance.confirmeParLocataire;
               const confirmationEnCours = confirmerEspeces.isPending && confirmerEspeces.variables?.echeanceId === echeance.id;
+              // Un paiement enregistré par le propriétaire est soldé d'office : le locataire peut le contester.
+              const peutSignaler =
+                echeance.statut === "PAYE" && echeance.sourceEnregistrement === "PROPRIETAIRE" && !echeance.erreurSignalee;
               const aRegler = resteARegler(echeance);
               const moisPrecedent = moisPrecedentARegler.get(echeance.id);
               const paiementEnCours =
@@ -245,6 +250,11 @@ export default function PaiementsLocatairePage() {
                       <p className="text-title font-semibold text-encre">{mois}</p>
                       <p className="text-body-m text-texte2">{detailEcheance(echeance)}</p>
                       {echeance.reference && <p className="mt-1 font-mono text-ref text-texte2">{echeance.reference}</p>}
+                      {echeance.erreurSignalee && (
+                        <p className="mt-1 text-body-m text-encre">
+                          Erreur signalée le {formatDateLongue(echeance.erreurSignalee.date)}, votre propriétaire a été prévenu.
+                        </p>
+                      )}
                     </div>
                     <StatusBadge tone={statut.tone} className="md:hidden">
                       {statut.label}
@@ -268,6 +278,12 @@ export default function PaiementsLocatairePage() {
                       <Button size="sm" onClick={() => confirmer(echeance)} disabled={confirmationEnCours}>
                         {confirmationEnCours ? <Loader2 aria-hidden className="animate-spin" /> : <Check aria-hidden />}
                         Confirmer
+                      </Button>
+                    )}
+                    {peutSignaler && (
+                      <Button size="sm" variant="ghost" onClick={() => setASignaler(echeance)}>
+                        <Flag aria-hidden />
+                        Signaler une erreur
                       </Button>
                     )}
                     {quittances.disponible(echeance) && (
@@ -301,6 +317,7 @@ export default function PaiementsLocatairePage() {
       </section>
 
       {declarer && <LocatairePayModal echeancier={echeancier} onClose={() => setDeclarer(false)} />}
+      {aSignaler && <SignalerErreurPaiementModal echeance={aSignaler} onClose={() => setASignaler(null)} />}
     </div>
   );
 }

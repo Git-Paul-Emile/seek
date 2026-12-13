@@ -226,6 +226,14 @@ export const confirmerPaiementEspecesApi = async (echeanceId: string): Promise<u
   return data.data;
 };
 
+export const signalerErreurPaiementApi = async (
+  echeanceId: string,
+  motif: string
+): Promise<{ echeanceId: string; erreurSignalee: { motif: string; date: string } }> => {
+  const { data } = await api.post(`/paiement/${echeanceId}/signaler-erreur`, { motif });
+  return data.data;
+};
+
 // ─── API pour le contrat ─────────────────────────────────────────────────────
 
 export const getLocataireContratApi = async (): Promise<ContratLocataireData | null> => {

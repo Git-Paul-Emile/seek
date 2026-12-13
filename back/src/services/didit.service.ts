@@ -1,8 +1,10 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { AppError } from "../utils/AppError.js";
+import { signalerErreur } from "../utils/monitoring.js";
 
 const DIDIT_SESSION_URL = "https://verification.didit.me/v3/session/";
 const DIDIT_TIMEOUT_MS = 15_000;
+const LONGUEUR_MAX_DETAIL_ERREUR = 500;
 
 /** Statuts de session documentés : https://docs.didit.me/integration/verification-statuses */
 export const STATUTS_DIDIT = [
@@ -75,7 +77,13 @@ export async function createDiditSession(vendorData: string, callback: string): 
   }
 
   if (!response.ok) {
-    throw new AppError("Didit n'a pas pu démarrer la vérification. Vérifiez la configuration du workflow.", 502);
+    // La cause (clé invalide, workflow inconnu, crédits épuisés...) part dans les logs et Sentry, pas vers l'utilisateur.
+    const detail = (await response.text().catch(() => "")).slice(0, LONGUEUR_MAX_DETAIL_ERREUR);
+    signalerErreur(new Error(`Didit a refusé la création de session (HTTP ${response.status})`), "didit.creation_session_echec", {
+      httpStatus: response.status,
+      detail,
+    });
+    throw new AppError("Didit n'a pas pu démarrer la vérification. Réessayez dans quelques instants.", 502);
   }
 
   let session: Partial<DiditSessionResponse>;

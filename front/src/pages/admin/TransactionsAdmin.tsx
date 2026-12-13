@@ -56,8 +56,10 @@ const STATUT_TRANSACTION: Record<string, { label: string; tone: StatusTone }> = 
 
 const statutDe = (statut: string) => STATUT_TRANSACTION[statut] ?? { label: statut, tone: "neutre" as const };
 
-// Libellés des anomalies posées par la confirmation des paiements en ligne (back : paiementConfirmation.service.ts).
+// Libellés des anomalies posées par la confirmation des paiements en ligne (back : paiementConfirmation.service.ts)
+// et par le signalement d'un locataire (back : bail.service.ts, signalerErreurPaiementLocataire).
 const ANOMALIE_LABELS: Record<string, string> = {
+  ERREUR_SIGNALEE_LOCATAIRE: "Erreur signalée par le locataire sur un paiement en espèces",
   DEVISE_INCOHERENTE: "Devise différente de celle attendue",
   MONTANT_INCOHERENT: "Montant payé inférieur au montant attendu",
   MONTANT_NON_VERIFIABLE: "Montant non vérifiable auprès du prestataire",

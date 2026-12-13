@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Banknote, ChevronRight, CircleCheck, Hourglass, Loader2, Search } from "lucide-react";
+import { Banknote, ChevronRight, CircleCheck, Info, Loader2, Search } from "lucide-react";
 import { toast } from "sonner";
 import type { Echeance, BienAvecBailActif } from "@/api/bail";
 import { useEnregistrerPaiementEspeces, useEcheancier, useBiensAvecBailActif } from "@/hooks/useBail";
@@ -14,7 +14,8 @@ import { messageErreurApi } from "@/lib/erreurApi";
 import { formatFcfa } from "@/lib/fcfa";
 
 // Paiement en espèces saisi par le propriétaire (fenêtre de la charte) : choix du bien si
-// besoin, puis du mois. Le locataire confirme ensuite depuis son espace.
+// besoin, puis du mois. Le propriétaire est le créancier : le loyer est soldé dès l'enregistrement,
+// la quittance émise, et le locataire peut signaler une erreur depuis son espace.
 
 const todayIso = () => new Date().toISOString().split("T")[0];
 
@@ -75,7 +76,7 @@ function FormStep({
       {
         onSuccess: () => {
           setDone(true);
-          toast.success("Paiement en espèces enregistré. Le locataire doit le confirmer.");
+          toast.success("Paiement en espèces enregistré. La quittance a été émise.");
         },
         onError: (error) => toast.error(messageErreurApi(error, "Le paiement n'a pas pu être enregistré. Réessayez.")),
       },
@@ -87,7 +88,7 @@ function FormStep({
       <div className="text-center">
         <CircleCheck aria-hidden className="mx-auto size-12 text-baobab" />
         <p className="mt-3 text-body-l font-semibold text-encre">Paiement enregistré</p>
-        <p className="mt-1 text-body-m text-texte2">Le locataire a reçu une notification. Il doit confirmer ce paiement depuis son espace Seek.</p>
+        <p className="mt-1 text-body-m text-texte2">Le loyer est marqué payé et la quittance est disponible. Le locataire a été prévenu.</p>
         <Button className="mt-6 w-full" onClick={onClose}>
           Fermer
         </Button>
@@ -104,10 +105,11 @@ function FormStep({
         </div>
       )}
 
-      <p className="grid grid-cols-[auto_1fr] items-start gap-3 rounded-control bg-soleil-100 p-4 text-body-m text-encre">
-        <Hourglass aria-hidden className="mt-0.5 size-4" />
+      <p className="grid grid-cols-[auto_1fr] items-start gap-3 rounded-control bg-surface p-4 text-body-m text-encre">
+        <Info aria-hidden className="mt-0.5 size-4" />
         <span>
-          Le paiement reste <strong>en attente de confirmation</strong> jusqu'à ce que le locataire le valide depuis son espace.
+          Enregistrez uniquement l'argent <strong>réellement reçu</strong> : le loyer est marqué payé tout de suite et la
+          quittance est envoyée au locataire. Il pourra vous signaler une erreur.
         </span>
       </p>
 

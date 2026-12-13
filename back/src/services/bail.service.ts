@@ -4,7 +4,7 @@ import * as BailRepo from "../repositories/bail.repository.js";
 import { prisma } from "../config/database.js";
 import type { EcheancierLoyerCreateManyInput } from "../generated/prisma/models/EcheancierLoyer.js";
 import { genererQuittanceInterne } from "./quittance.service.js";
-import type { StatutBail } from "../generated/prisma/enums.js";
+import type { StatutBail, StatutPaiement } from "../generated/prisma/enums.js";
 
 /**
  * Un bail en préavis ou en renouvellement court toujours : le locataire garde l'accès à son
@@ -25,6 +25,7 @@ import {
 } from "./notification.service.js";
 import { getConfig } from "./configMonetisation.service.js";
 import { fermerPaiementsEnLigneEnAttente } from "./paiementEnLigne.service.js";
+import { signalerErreur } from "../utils/monitoring.js";
 import { emitTransactionStatus, emitBadgeUpdate, fetchAndEmitStatsGlobales, emitBailUpdated, emitBienUpdated } from "./socket.service.js";
 
 // ─── Génération de l'échéancier ───────────────────────────────────────────────
@@ -94,6 +95,9 @@ const msgProprietaire = (p: MsgInterneParams) =>
 
 const msgLocataire = (p: MsgInterneParams) =>
   prisma.messageInterneLocataire.create({ data: { locataireId: p.userId, bailId: p.bailId, bienId: p.bienId, titre: p.titre, corps: p.corps, type: p.type } });
+
+/** Statuts d'une échéance déjà réglée, annulée ou en cours de validation : pas d'enregistrement espèces possible. */
+const STATUTS_NON_ELIGIBLES_ESPECES: StatutPaiement[] = ["PAYE", "ANNULE", "EN_ATTENTE_CONFIRMATION"];
 
 const ensurePreviousUnpaidCleared = async (bailId: string, dateEcheance: Date) => {
   const precedente = await prisma.echeancierLoyer.findFirst({
@@ -741,10 +745,11 @@ export const getEcheancier = async (bienId: string, bailId: string, proprietaire
     }
   }
 
-  return prisma.echeancierLoyer.findMany({
+  const echeances = await prisma.echeancierLoyer.findMany({
     where: { bailId },
     orderBy: { dateEcheance: "asc" },
   });
+  return ajouterErreursSignalees(bailId, echeances);
 };
 
 export const payerEcheance = async (
@@ -1148,11 +1153,16 @@ export const confirmerReceptionPaiement = async (
   return updated;
 };
 
-// ─── Paiement espèces (propriétaire enregistre, locataire confirme) ───────────
+// ─── Paiement espèces enregistré par le propriétaire ─────────────────────────
+
+/** Code posé sur la transaction de loyer quand le locataire conteste un paiement enregistré par le propriétaire. */
+export const CODE_ERREUR_SIGNALEE_LOCATAIRE = "ERREUR_SIGNALEE_LOCATAIRE";
 
 /**
- * Le propriétaire enregistre un paiement reçu en espèces hors plateforme.
- * L'échéance passe en EN_ATTENTE_CONFIRMATION, le locataire reçoit une notification.
+ * Le propriétaire enregistre un loyer reçu en espèces hors plateforme.
+ * Il est le créancier : sa déclaration vaut reçu. Les échéances sont donc soldées tout de suite
+ * et les quittances émises. Le locataire est prévenu et peut signaler une erreur
+ * (voir signalerErreurPaiementLocataire), sans que cela bloque le paiement.
  */
 export const enregistrerPaiementEspeces = async (
   bienId: string,
@@ -1166,8 +1176,7 @@ export const enregistrerPaiementEspeces = async (
   const echeance = await prisma.echeancierLoyer.findUnique({ where: { id: echeanceId } });
   if (!echeance) throw new AppError("Échéance introuvable", StatusCodes.NOT_FOUND);
   if (echeance.bailId !== bailId) throw new AppError("Échéance non associée à ce bail", StatusCodes.BAD_REQUEST);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  if ((["PAYE", "ANNULE", "EN_ATTENTE_CONFIRMATION"] as any[]).includes(echeance.statut))
+  if (STATUTS_NON_ELIGIBLES_ESPECES.includes(echeance.statut))
     throw new AppError("Cette échéance n'est pas éligible à un enregistrement espèces", StatusCodes.BAD_REQUEST);
   await ensurePreviousUnpaidCleared(bailId, echeance.dateEcheance);
 
@@ -1175,7 +1184,7 @@ export const enregistrerPaiementEspeces = async (
   const echeances = await prisma.echeancierLoyer.findMany({
     where: {
       bailId,
-      statut: { notIn: ["PAYE", "ANNULE", "EN_ATTENTE_CONFIRMATION"] },
+      statut: { notIn: STATUTS_NON_ELIGIBLES_ESPECES },
       dateEcheance: { gte: echeance.dateEcheance },
     },
     orderBy: { dateEcheance: "asc" },
@@ -1191,17 +1200,26 @@ export const enregistrerPaiementEspeces = async (
   // Ferme les pages de paiement en ligne encore ouvertes ; refuse si l'une a peut-être été payée.
   await fermerPaiementsEnLigneEnAttente(ids);
   const montantTotal = echeances.reduce((sum, item) => sum + item.montant, 0);
+  const maintenant = new Date();
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  await (prisma.echeancierLoyer.updateMany as any)({
-    where: { id: { in: ids } },
-    data: {
-      statut: "EN_ATTENTE_CONFIRMATION",
-      datePaiement: data.datePaiement,
-      modePaiement: "Espèces",
-      note: data.note ?? null,
-      sourceEnregistrement: "PROPRIETAIRE",
-    },
+  // Le filtre sur le statut protège d'un paiement en ligne confirmé entre la lecture et l'écriture :
+  // si un seul mois a changé entre-temps, rien n'est enregistré.
+  await prisma.$transaction(async (tx) => {
+    const resultat = await tx.echeancierLoyer.updateMany({
+      where: { id: { in: ids }, statut: { notIn: STATUTS_NON_ELIGIBLES_ESPECES } },
+      data: {
+        statut: "PAYE",
+        datePaiement: data.datePaiement,
+        modePaiement: "Espèces",
+        note: data.note ?? null,
+        sourceEnregistrement: "PROPRIETAIRE",
+        confirmeParProprietaire: true,
+        dateConfirmation: maintenant,
+      },
+    });
+    if (resultat.count !== ids.length) {
+      throw new AppError("Un des loyers vient d'être réglé par ailleurs. Rechargez la page puis recommencez.", StatusCodes.CONFLICT);
+    }
   });
 
   await Promise.all(
@@ -1214,7 +1232,7 @@ export const enregistrerPaiementEspeces = async (
         locataireId: item.locataireId,
         dateEcheance: item.dateEcheance,
         montant: item.montant,
-        statut: "EN_ATTENTE",
+        statut: "CONFIRME",
         modePaiement: "Espèces",
         provider: "Espèces",
         note: data.note ?? null,
@@ -1224,6 +1242,16 @@ export const enregistrerPaiementEspeces = async (
       })
     )
   );
+
+  for (const id of ids) {
+    genererQuittanceInterne(id).catch((erreur: unknown) =>
+      signalerErreur(erreur, "quittance.generation", { echeanceId: id })
+    );
+  }
+
+  emitBailUpdated(proprietaireId, bienId, echeance.locataireId);
+  emitBadgeUpdate(proprietaireId).catch(() => null);
+  fetchAndEmitStatsGlobales().catch(() => null);
 
   // Notification locataire (fire-and-forget)
   prisma.bailLocation.findUnique({
@@ -1249,20 +1277,118 @@ export const enregistrerPaiementEspeces = async (
       nombreMois: echeances.length,
     }).catch(() => null);
 
-    // Message interne au locataire
     msgLocataire({
       userId: echeance.locataireId, bailId, bienId,
       type: "PAIEMENT_ESPECES",
-      titre: "Paiement espèces à confirmer",
-      corps: `Votre propriétaire a enregistré un paiement en espèces de ${montantTotal.toLocaleString("fr-FR")} FCFA${echeances.length > 1 ? ` pour ${echeances.length} mois` : ""}. Veuillez confirmer ce paiement.`,
+      titre: "Paiement en espèces enregistré",
+      corps: `Votre propriétaire a enregistré un paiement en espèces de ${montantTotal.toLocaleString("fr-FR")} FCFA${echeances.length > 1 ? ` pour ${echeances.length} mois` : ""}. Votre quittance est disponible dans Paiements. Si ce paiement ne correspond pas à ce que vous avez remis, signalez une erreur depuis cette page.`,
     }).catch(() => null);
   }).catch(() => null);
 
   return prisma.echeancierLoyer.findUnique({ where: { id: echeanceId } });
 };
 
+interface ErreurSignalee {
+  motif: string;
+  date: string;
+}
+
+const lireAnomalie = (metadata: unknown): { code?: unknown; detail?: unknown; date?: unknown } | null => {
+  if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) return null;
+  const anomalie = (metadata as Record<string, unknown>).anomalie;
+  if (!anomalie || typeof anomalie !== "object" || Array.isArray(anomalie)) return null;
+  return anomalie as { code?: unknown; detail?: unknown; date?: unknown };
+};
+
+/** Associe à chaque échéance d'un bail l'erreur éventuellement signalée par le locataire. */
+const ajouterErreursSignalees = async <T extends { id: string }>(
+  bailId: string,
+  echeances: T[]
+): Promise<(T & { erreurSignalee: ErreurSignalee | null })[]> => {
+  const transactions = await prisma.transaction.findMany({
+    where: {
+      bailId,
+      type: "PAIEMENT_LOYER",
+      metadata: { path: ["anomalie", "code"], equals: CODE_ERREUR_SIGNALEE_LOCATAIRE },
+    },
+    select: { echeanceId: true, metadata: true },
+  });
+  const parEcheance = new Map<string, ErreurSignalee>();
+  for (const transaction of transactions) {
+    const anomalie = lireAnomalie(transaction.metadata);
+    if (!transaction.echeanceId || typeof anomalie?.detail !== "string" || typeof anomalie.date !== "string") continue;
+    parEcheance.set(transaction.echeanceId, { motif: anomalie.detail, date: anomalie.date });
+  }
+  return echeances.map((item) => ({ ...item, erreurSignalee: parEcheance.get(item.id) ?? null }));
+};
+
 /**
- * Le locataire confirme le paiement espèces enregistré par le propriétaire.
+ * Le locataire signale une erreur sur un paiement enregistré par son propriétaire (mauvais mois,
+ * montant, date). Le paiement reste soldé : le signalement prévient le propriétaire et apparaît
+ * dans les anomalies de l'administration, qui arbitre.
+ */
+export const signalerErreurPaiementLocataire = async (
+  locataireId: string,
+  echeanceId: string,
+  motif: string
+) => {
+  const echeance = await prisma.echeancierLoyer.findUnique({ where: { id: echeanceId } });
+  if (!echeance) throw new AppError("Échéance introuvable", StatusCodes.NOT_FOUND);
+  if (echeance.locataireId !== locataireId) throw new AppError("Accès refusé", StatusCodes.FORBIDDEN);
+  if (echeance.statut !== "PAYE" || echeance.sourceEnregistrement !== "PROPRIETAIRE")
+    throw new AppError("Seuls les paiements enregistrés par votre propriétaire peuvent être signalés.", StatusCodes.BAD_REQUEST);
+
+  const maintenant = new Date();
+  // Le verrou évite deux signalements simultanés du même paiement.
+  await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`signalement-paiement:${echeanceId}`}))`;
+    const transaction = await tx.transaction.findFirst({
+      where: { echeanceId, type: "PAIEMENT_LOYER" },
+      select: { id: true, metadata: true },
+    });
+    if (!transaction)
+      throw new AppError("Ce paiement n'a pas de trace enregistrée. Contactez le support Seek.", StatusCodes.CONFLICT);
+    const anomalie = lireAnomalie(transaction.metadata);
+    if (anomalie?.code === CODE_ERREUR_SIGNALEE_LOCATAIRE)
+      throw new AppError("Vous avez déjà signalé une erreur sur ce paiement.", StatusCodes.CONFLICT);
+    if (anomalie)
+      throw new AppError("Un problème est déjà en cours d'examen sur ce paiement.", StatusCodes.CONFLICT);
+
+    const metadataActuelle =
+      transaction.metadata && typeof transaction.metadata === "object" && !Array.isArray(transaction.metadata)
+        ? transaction.metadata
+        : {};
+    await tx.transaction.update({
+      where: { id: transaction.id },
+      data: {
+        metadata: {
+          ...metadataActuelle,
+          anomalie: { code: CODE_ERREUR_SIGNALEE_LOCATAIRE, detail: motif, date: maintenant.toISOString() },
+        },
+      },
+    });
+  });
+
+  // Message au propriétaire (fire-and-forget)
+  prisma.locataire.findUnique({ where: { id: locataireId }, select: { nom: true, prenom: true } }).then((locataire) => {
+    const nom = locataire ? `${locataire.prenom} ${locataire.nom}` : "Votre locataire";
+    const mois = echeance.dateEcheance.toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
+    return msgProprietaire({
+      userId: echeance.proprietaireId, bailId: echeance.bailId, bienId: echeance.bienId,
+      type: "ERREUR_PAIEMENT_SIGNALEE",
+      titre: "Erreur signalée sur un paiement",
+      corps: `${nom} signale une erreur sur le paiement en espèces de ${mois} (${echeance.montant.toLocaleString("fr-FR")} FCFA) : « ${motif} ». Vérifiez ce paiement et contactez votre locataire.`,
+    });
+  }).catch(() => null);
+  emitBadgeUpdate(echeance.proprietaireId).catch(() => null);
+  emitBailUpdated(echeance.proprietaireId, echeance.bienId, locataireId);
+
+  return { echeanceId, erreurSignalee: { motif, date: maintenant.toISOString() } };
+};
+
+/**
+ * Le locataire confirme un paiement espèces enregistré par le propriétaire avant que ces paiements
+ * soient soldés directement : seules les échéances restées EN_ATTENTE_CONFIRMATION sont concernées.
  * L'échéance passe en PAYE, quittance générée, notifications envoyées.
  */
 export const confirmerPaiementEspacesLocataire = async (
@@ -1645,10 +1771,11 @@ export const getEcheancierForLocataire = async (locataireId: string) => {
     data: { statut: "EN_RETARD" },
   });
 
-  return prisma.echeancierLoyer.findMany({
+  const echeances = await prisma.echeancierLoyer.findMany({
     where: { bailId: bail.id },
     orderBy: { dateEcheance: "asc" },
   });
+  return ajouterErreursSignalees(bail.id, echeances);
 };
 
 // ─── Contrat (vue locataire) ───────────────────────────────────────────────

@@ -135,6 +135,8 @@ export interface Echeance {
   dateConfirmation?: string | null;
   confirmeParLocataire: boolean;
   dateConfirmationLocataire?: string | null;
+  /** Erreur signalée par le locataire sur un paiement enregistré par le propriétaire. */
+  erreurSignalee?: { motif: string; date: string } | null;
 }
 
 export interface PayerEcheancePayload {
