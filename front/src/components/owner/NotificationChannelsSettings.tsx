@@ -22,30 +22,14 @@ export default function NotificationChannelsSettings() {
     if (data?.canaux) setSelection(data.canaux);
   }, [data?.canaux]);
 
-  const toggleCanal = (canal: CanalNotification) => {
-    if (data?.canauxMultiplesDisponibles === false) {
-      setSelection([canal]);
-      return;
-    }
-
-    if (selection.includes(canal)) {
-      if (selection.length > 1) setSelection(selection.filter((item) => item !== canal));
-      return;
-    }
-
-    setSelection([...selection, canal]);
-  };
+  // Un seul canal par propriétaire : choisir un canal remplace le précédent.
+  const choisirCanal = (canal: CanalNotification) => setSelection([canal]);
 
   const hasChanged = data ? JSON.stringify([...selection].sort()) !== JSON.stringify([...data.canaux].sort()) : false;
 
   const handleSave = () => {
     if (selection.length === 0) {
       toast.error("Choisissez au moins un canal de notification.");
-      return;
-    }
-
-    if (selection.length > 1 && data?.canauxMultiplesDisponibles === false) {
-      toast.error("Les notifications sur plusieurs canaux ne sont pas encore disponibles.");
       return;
     }
 
@@ -72,25 +56,19 @@ export default function NotificationChannelsSettings() {
       ) : (
         <>
           <p className="text-body-m text-texte2">
-            Choisissez un canal pour recevoir vos notifications. L'envoi simultané sur plusieurs canaux n'est pas encore disponible.
+            Choisissez le canal sur lequel vous recevez vos notifications.
           </p>
 
           <div role="group" aria-label="Canaux de notification" className="mt-4 flex flex-wrap gap-2">
             {(data?.canauxDisponibles ?? []).map((canal) => {
               const { label, icon: Icon } = CANAL_INFO[canal];
               return (
-                <Chip key={canal} selected={selection.includes(canal)} onClick={() => toggleCanal(canal)} icon={<Icon aria-hidden className="size-4" />}>
+                <Chip key={canal} selected={selection.includes(canal)} onClick={() => choisirCanal(canal)} icon={<Icon aria-hidden className="size-4" />}>
                   {label}
                 </Chip>
               );
             })}
           </div>
-
-          {data?.canauxMultiplesDisponibles === false && (
-            <p className="mt-4 rounded-control bg-soleil-100 p-4 text-body-m text-encre">
-              Un seul canal peut être enregistré pour le moment. Aucun frais ne vous sera demandé ici.
-            </p>
-          )}
 
           <div className="mt-5 grid sm:justify-end">
             <Button type="button" onClick={handleSave} disabled={!hasChanged || updateMutation.isPending}>

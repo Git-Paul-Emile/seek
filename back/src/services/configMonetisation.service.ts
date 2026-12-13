@@ -12,11 +12,10 @@ export const getConfig = async () => {
   return config;
 };
 
-export const updateConfig = async (data: {
-  miseEnAvantActive?: boolean;
-  commissionActive?: boolean;
-  tauxCommission?: number;
-}) => {
+/** Interrupteur admin « Mises en avant payantes » : coupé, aucune nouvelle mise en avant ne peut être achetée. */
+export const estMiseEnAvantActive = async (): Promise<boolean> => (await getConfig()).miseEnAvantActive;
+
+export const updateConfig = async (data: { miseEnAvantActive: boolean }) => {
   return prisma.configMonetisation.upsert({
     where: { id: CONFIG_ID },
     create: { id: CONFIG_ID, ...data },

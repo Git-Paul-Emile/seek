@@ -13,8 +13,6 @@ export class ConfigMonetisationSeeder implements Seeder {
       create: {
         id: ID_CONFIG,
         miseEnAvantActive: true,
-        commissionActive: false,
-        tauxCommission: 0,
       },
     });
     console.log('  ✔ Configuration de monétisation créée');

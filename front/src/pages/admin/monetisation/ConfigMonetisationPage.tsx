@@ -40,7 +40,10 @@ export default function ConfigMonetisationPage() {
           </h2>
           <div className="mt-4 border-t border-filet pt-4">
             <Switch label="Mises en avant payantes" checked={miseEnAvantActive} onChange={setMiseEnAvantActive} className="font-semibold" />
-            <p className="text-body-m text-texte2">Les propriétaires peuvent payer une formule pour placer leur annonce en tête des résultats.</p>
+            <p className="text-body-m text-texte2">
+              Activé, les propriétaires peuvent payer une formule pour placer leur annonce en tête des résultats. Désactivé, aucune
+              nouvelle mise en avant ne peut être achetée ; celles déjà payées continuent jusqu'à leur date de fin.
+            </p>
           </div>
           <div className="mt-6 grid sm:justify-end">
             <Button onClick={enregistrer} disabled={updateConfig.isPending}>

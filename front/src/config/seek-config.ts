@@ -90,10 +90,6 @@ export const GENERAL_SETTINGS = {
     tenant: 10000,
     landlord: 0,
   },
-  agencyCommission: {
-    rental: 0.05,
-    sale: 0.03,
-  },
 };
 
 // ==================== EXPORT COMPLET ====================

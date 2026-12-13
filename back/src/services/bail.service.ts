@@ -23,7 +23,6 @@ import {
   envoyerPaiementEspecesLocataire,
   envoyerConfirmationEspecesProprietaire,
 } from "./notification.service.js";
-import { getConfig } from "./configMonetisation.service.js";
 import { fermerPaiementsEnLigneEnAttente } from "./paiementEnLigne.service.js";
 import { signalerErreur } from "../utils/monitoring.js";
 import { emitTransactionStatus, emitBadgeUpdate, fetchAndEmitStatsGlobales, emitBailUpdated, emitBienUpdated } from "./socket.service.js";
@@ -769,19 +768,7 @@ export const payerEcheance = async (
   // Vérifier la séquentialité : aucune échéance antérieure ne doit être impayée
   await ensurePreviousUnpaidCleared(bailId, echeance.dateEcheance);
 
-  // Commission
-  const config = await getConfig();
-  let commissionTaux: number | null = null;
-  let commissionMontant: number | null = null;
-  let montantNet: number | null = null;
-  if (config.commissionActive && config.tauxCommission > 0) {
-    commissionTaux = config.tauxCommission;
-    commissionMontant = Math.round(echeance.montant * commissionTaux / 100);
-    montantNet = echeance.montant - commissionMontant;
-  }
-
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const updated = await (prisma.echeancierLoyer.update as any)({
+  const updated = await prisma.echeancierLoyer.update({
     where: { id: echeanceId },
     data: {
       statut: "PAYE",
@@ -790,11 +777,6 @@ export const payerEcheance = async (
       reference: data.reference,
       note: data.note,
       sourceEnregistrement: "PROPRIETAIRE",
-      ...(commissionTaux !== null && {
-        commissionTaux,
-        commissionMontant,
-        montantNet,
-      }),
     },
   });
 
@@ -815,36 +797,6 @@ export const payerEcheance = async (
       sourceEnregistrement: "PROPRIETAIRE",
     },
   });
-
-  // Créer la transaction COMMISSION_LOYER si commission active
-  if (commissionMontant && commissionMontant > 0) {
-    const bail = await prisma.bailLocation.findUnique({ where: { id: bailId } });
-    if (bail) {
-      await prisma.transaction.create({
-        data: {
-          proprietaireId: bail.proprietaireId,
-          bienId: bail.bienId,
-          bailId,
-          echeanceId,
-          locataireId: bail.locataireId,
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          type: "COMMISSION_LOYER" as any,
-          statut: "CONFIRME",
-          montant: commissionMontant,
-          modePaiement: data.modePaiement ?? "Mobile Money",
-          reference: data.reference,
-          note: `Commission ${commissionTaux}% sur loyer`,
-          dateConfirmation: new Date(),
-          metadata: {
-            echeanceId,
-            tauxCommission: commissionTaux,
-            montantLoyer: echeance.montant,
-            montantNet,
-          },
-        },
-      });
-    }
-  }
 
   // Push temps réel : statut de paiement + badge owner
   emitTransactionStatus({

@@ -520,9 +520,6 @@ model EcheancierLoyer {
   reference                 String?
   note                      String?
   sourceEnregistrement      String?
-  commissionTaux            Float?
-  commissionMontant         Float?
-  montantNet                Float?
   confirmeParProprietaire   Boolean        @default(false)
   dateConfirmation          DateTime?
   confirmeParLocataire      Boolean        @default(false)
@@ -699,7 +696,6 @@ model Proprietaire {
   suspenduPar           String?
   nbSignalementsValides Int                        @default(0)
   canauxNotification    String[]                   @default(["SMS"])
-  canauxNotificationPayes Boolean                  @default(false)
   createdAt             DateTime                   @default(now())
   updatedAt             DateTime                   @updatedAt
   bailInvitations       BailInvitation[]
@@ -915,8 +911,6 @@ model PromotionHistory {
 model ConfigMonetisation {
   id                String   @id @default("config")
   miseEnAvantActive Boolean  @default(false)
-  commissionActive  Boolean  @default(false)
-  tauxCommission    Float    @default(0)
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 }
@@ -1089,9 +1083,7 @@ enum TypePaiement {
   PAIEMENT_PROMOTION
   REMBOURSEMENT
   RESTITUTION_CAUTION
-  COMMISSION_LOYER
   MISE_EN_AVANT
-  PAIEMENT_CANAUX_NOTIFICATION
 }
 
 enum StatutTransaction {

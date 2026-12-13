@@ -41,8 +41,6 @@ const TYPE_LABELS: Record<string, string> = {
   MISE_EN_AVANT: "Mise en avant (ancienne)",
   RESTITUTION_CAUTION: "Restitution de caution",
   REMBOURSEMENT: "Remboursement",
-  COMMISSION_LOYER: "Commission sur loyer",
-  PAIEMENT_CANAUX_NOTIFICATION: "Canaux de notification",
 };
 
 // Valeurs de l'énumération StatutTransaction du back.

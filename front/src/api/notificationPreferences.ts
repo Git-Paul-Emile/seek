@@ -13,7 +13,6 @@ export type CanalNotification = "SMS" | "EMAIL" | "WHATSAPP";
 export interface CanauxNotificationData {
   canaux: CanalNotification[];
   canauxDisponibles: CanalNotification[];
-  canauxMultiplesDisponibles: boolean;
 }
 
 export interface UpdateCanauxPayload {

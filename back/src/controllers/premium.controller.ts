@@ -5,11 +5,12 @@ import { jsonResponse } from "../utils/responseApi.js";
 import { AppError } from "../utils/AppError.js";
 import { z } from "zod";
 import { getMoyensPaiementEnLigne } from "../services/paiementEnLigne.service.js";
+import { estMiseEnAvantActive } from "../services/configMonetisation.service.js";
 
 // ─── Récupérer les formules premium disponibles ─────────────────────────────────
 
 export const getFormulesPremium = async (_req: Request, res: Response): Promise<void> => {
-  const formules = await PremiumService.getFormulesPremium();
+  const [formules, miseEnAvantActive] = await Promise.all([PremiumService.getFormulesPremium(), estMiseEnAvantActive()]);
   const moyenPaiement = getMoyensPaiementEnLigne();
 
   res.status(StatusCodes.OK).json(
@@ -20,6 +21,7 @@ export const getFormulesPremium = async (_req: Request, res: Response): Promise<
         formules,
         moyenPaiement,
         paiementDisponible: moyenPaiement.length > 0,
+        miseEnAvantActive,
       },
     })
   );

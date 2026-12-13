@@ -73,6 +73,7 @@ export default function PremiumPayment({ bienId, bienTitre, onSuccess }: Premium
   const formules = formulesData?.formules || [];
   const moyensPaiement = formulesData?.moyenPaiement || [];
   const paiementDisponible = formulesData?.paiementDisponible ?? false;
+  const miseEnAvantActive = formulesData?.miseEnAvantActive ?? false;
 
   const isPromoted = status?.estMisEnAvant ?? false;
   const joursRestants = status?.joursRestants ?? 0;
@@ -137,7 +138,7 @@ export default function PremiumPayment({ bienId, bienTitre, onSuccess }: Premium
           <div className="space-y-4">
             <p className="text-body-m text-texte2">Votre annonce apparaît en priorité dans les résultats de recherche.</p>
 
-            {places && !isPromoted && (
+            {places && !isPromoted && miseEnAvantActive && (
               <p className="text-caption text-texte2">
                 {places.placesDisponibles > 0
                   ? `${places.placesUtilisees} places sur ${places.placesMax} utilisées`
@@ -161,6 +162,10 @@ export default function PremiumPayment({ bienId, bienTitre, onSuccess }: Premium
               <Button variant="outline" className="w-full" onClick={() => setModalType("arreter")} disabled={arreterMutation.isPending}>
                 Arrêter la mise en avant
               </Button>
+            ) : !miseEnAvantActive ? (
+              <p role="status" className="rounded-control bg-surface p-4 text-body-m text-texte2">
+                La mise en avant des annonces n'est pas proposée pour le moment.
+              </p>
             ) : paiementDisponible ? (
               <Button variant="soleil" className="w-full" onClick={ouvrirFormules} disabled={payerMutation.isPending}>
                 {peutRenouveler ? "Renouveler" : "Mettre en avant"}

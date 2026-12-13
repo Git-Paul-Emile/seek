@@ -40,7 +40,6 @@ vi.mock("./quittance.service.js", () => quittanceMock);
 vi.mock("./socket.service.js", () => socketMock);
 vi.mock("./paiementEnLigne.service.js", () => paiementEnLigneMock);
 vi.mock("./notification.service.js", () => notificationMock);
-vi.mock("./configMonetisation.service.js", () => ({ getConfig: vi.fn() }));
 vi.mock("../repositories/bail.repository.js", () => ({}));
 vi.mock("../utils/monitoring.js", () => ({ signalerErreur: vi.fn(), signalerAlerte: vi.fn() }));
 

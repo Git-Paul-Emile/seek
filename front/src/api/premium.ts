@@ -57,6 +57,8 @@ export interface FormulesResponse {
     formules: FormulePremium[];
     moyenPaiement: MoyenPaiement[];
     paiementDisponible: boolean;
+    /** Interrupteur admin : faux, aucune nouvelle mise en avant ne peut être achetée. */
+    miseEnAvantActive: boolean;
   };
 }
 
@@ -132,7 +134,7 @@ export interface PlacesDisponibles {
 /**
  * Récupère les formules premium et les moyens de paiement disponibles
  */
-export const getFormulesPremium = (): Promise<{ formules: FormulePremium[]; moyenPaiement: MoyenPaiement[]; paiementDisponible: boolean }> =>
+export const getFormulesPremium = (): Promise<FormulesResponse["data"]> =>
   api.get<FormulesResponse>("/formules").then((r) => r.data.data);
 
 /**

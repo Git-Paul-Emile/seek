@@ -37,7 +37,6 @@ export const getCanauxProprietaire = async (proprietaireId: string) => {
   return {
     canaux,
     canauxDisponibles,
-    canauxMultiplesDisponibles: false,
   };
 };
 
@@ -85,17 +84,13 @@ export const updateCanauxProprietaire = async (
   }
 
   if (canauxValides.length > 1) {
-    throw new AppError(
-      "Les notifications sur plusieurs canaux ne sont pas encore disponibles. Aucun paiement n'a été enregistré.",
-      StatusCodes.SERVICE_UNAVAILABLE
-    );
+    throw new AppError("Choisissez un seul canal de notification.", StatusCodes.BAD_REQUEST);
   }
 
   const updated = await prisma.proprietaire.update({
     where: { id: proprietaireId },
     data: {
       canauxNotification: canauxValides,
-      canauxNotificationPayes: false,
     },
     select: { canauxNotification: true },
   });

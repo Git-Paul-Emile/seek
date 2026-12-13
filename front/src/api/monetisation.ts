@@ -12,8 +12,6 @@ const api = axios.create({
 export interface ConfigMonetisation {
   id: string;
   miseEnAvantActive: boolean;
-  commissionActive: boolean;
-  tauxCommission: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -25,9 +23,7 @@ export const getConfigApi = async (): Promise<ConfigMonetisation> => {
   return res.data.data;
 };
 
-export const updateConfigApi = async (data: Partial<Pick<ConfigMonetisation,
-  "miseEnAvantActive" | "commissionActive" | "tauxCommission"
->>): Promise<ConfigMonetisation> => {
+export const updateConfigApi = async (data: Pick<ConfigMonetisation, "miseEnAvantActive">): Promise<ConfigMonetisation> => {
   const res = await api.put("/admin/config", data);
   return res.data.data;
 };

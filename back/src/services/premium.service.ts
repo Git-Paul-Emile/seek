@@ -8,6 +8,7 @@ import {
 } from "../types/premium.types.js";
 import { estPaiementEnLigneDisponible, ouvrirSessionPaiement } from "./paiementEnLigne.service.js";
 import { getFrontendBaseUrl } from "../config/external.js";
+import { estMiseEnAvantActive } from "./configMonetisation.service.js";
 
 /**
  * Système unique de mise en avant des annonces (fusion de l'ancien "premium" et
@@ -80,6 +81,10 @@ export const initierPaiementPremium = async (params: {
 }) => {
   if (!estPaiementEnLigneDisponible()) {
     throw new AppError("Le paiement en ligne n'est pas configuré.", StatusCodes.SERVICE_UNAVAILABLE);
+  }
+  // Les mises en avant déjà payées vont à leur terme : l'interrupteur bloque seulement les nouveaux achats.
+  if (!(await estMiseEnAvantActive())) {
+    throw new AppError("La mise en avant des annonces n'est pas proposée pour le moment.", StatusCodes.SERVICE_UNAVAILABLE);
   }
 
   const [bien, proprietaire, formules] = await Promise.all([
