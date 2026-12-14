@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Archive, Check, ChevronDown, Download, Eye, Flag, Loader2, Smartphone } from "lucide-react";
+import { Archive, Check, Download, Eye, Flag, Loader2, Smartphone } from "lucide-react";
 import { toast } from "sonner";
 import { useConfirmerPaiementEspeces } from "@/hooks/useBail";
 import { useLocataireAuth } from "@/context/LocataireAuthContext";
@@ -179,20 +179,12 @@ export default function PaiementsLocatairePage() {
         </div>
       )}
 
-      <details className="group rounded-card bg-white">
-        <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-5 text-body-l font-semibold text-encre">
-          <Smartphone aria-hidden className="size-5 text-baobab" />
-          <span className="flex-1">Payer par mobile money</span>
-          <ChevronDown aria-hidden className="size-5 text-texte2 transition-transform group-open:rotate-180" />
-        </summary>
-        <ul className="grid gap-3 px-5 pb-5 sm:grid-cols-2">
-          <li className="rounded-control bg-surface p-4 text-body-m text-texte2 sm:col-span-2">
-            Le paiement sécurisé SASPay vous proposera les opérateurs Mobile Money disponibles pour votre pays.
-            {" Les frais éventuels seront affichés avant la validation."}
-            {!locataire?.email && " Demandez à votre propriétaire d'ajouter votre adresse e-mail au compte avant de payer en ligne."}
-          </li>
-        </ul>
-      </details>
+      {/* Sans e-mail, le paiement en ligne est désactivé : le locataire doit savoir pourquoi. */}
+      {!locataire?.email && echeancier.length > 0 && (
+        <p className="rounded-card bg-white p-4 text-body-m text-texte2">
+          Demandez à votre propriétaire d'ajouter votre adresse e-mail au compte avant de payer en ligne.
+        </p>
+      )}
 
       {retards.length >= 2 && (
         <BandeauLoyersEnRetard
