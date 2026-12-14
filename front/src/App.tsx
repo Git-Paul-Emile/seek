@@ -85,6 +85,8 @@ const MonComptePage = React.lazy(() => import("./pages/public/MonCompte"));
 const ConfigMonetisationPage = React.lazy(() => import("./pages/admin/monetisation/ConfigMonetisationPage"));
 const PlansAbonnementPage = React.lazy(() => import("./pages/admin/monetisation/PlansAbonnementPage"));
 const AbonnementsAdminPage = React.lazy(() => import("./pages/admin/monetisation/AbonnementsAdminPage"));
+const ChargesPage = React.lazy(() => import("./pages/admin/charges/ChargesPage"));
+const CategoriesChargesPage = React.lazy(() => import("./pages/admin/charges/CategoriesChargesPage"));
 const ConfigSitePage = React.lazy(() => import("./pages/admin/parametres/ConfigSitePage"));
 const LoyersEnRetardPage = React.lazy(() => import("./pages/owner/LoyersEnRetardPage"));
 const SignalementsAdmin = React.lazy(() => import("./pages/admin/SignalementsAdmin"));
@@ -264,6 +266,8 @@ const App = () => (
                     <Route path="monetisation/config"         element={<ConfigMonetisationPage />} />
                     <Route path="monetisation/plans"          element={<PlansAbonnementPage />} />
                     <Route path="monetisation/abonnements"    element={<AbonnementsAdminPage />} />
+                    <Route path="charges"                     element={<ChargesPage />} />
+                    <Route path="charges/categories"          element={<CategoriesChargesPage />} />
                     <Route path="parametres/config-site"      element={<ConfigSitePage />} />
                     <Route path="signalements"         element={<SignalementsAdmin />} />
                     <Route path="notifications"         element={<AdminNotificationsPage />} />

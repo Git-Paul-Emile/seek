@@ -24,6 +24,7 @@ import { Bar, BarChart, Cell, Pie, PieChart, ResponsiveContainer, XAxis, YAxis }
 import { SkChartBlock, SkKpiCards } from "@/components/ui/Skeleton";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { EnTeteAdmin } from "@/components/admin/table/Tableau";
+import { IndicateursCharges } from "@/components/admin/charges/IndicateursCharges";
 import { STATUT_ANNONCE } from "@/components/admin/annonces/useModerationAnnonces";
 import { PropertyIllustration } from "@/components/brand/PropertyIllustration";
 import { useAdminStats } from "@/hooks/useStats";
@@ -404,6 +405,8 @@ export default function AdminDashboard() {
       </div>
 
       <FileModération annonces={stats.recentEnAttente} />
+
+      <IndicateursCharges />
 
       <div className="grid gap-4 lg:grid-cols-2">
         <RepartitionStatuts comptes={comptesParStatut} />

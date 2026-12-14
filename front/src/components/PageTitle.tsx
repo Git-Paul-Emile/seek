@@ -85,6 +85,8 @@ const ROUTE_TITLES: Array<[RegExp, string]> = [
   [/^\/admin\/monetisation\/config$/, "Config monétisation · Admin Seek"],
   [/^\/admin\/monetisation\/plans$/, "Plans d'abonnement · Admin Seek"],
   [/^\/admin\/monetisation\/abonnements$/, "Abonnements · Admin Seek"],
+  [/^\/admin\/charges$/, "Charges · Admin Seek"],
+  [/^\/admin\/charges\/categories$/, "Catégories de charges · Admin Seek"],
   [/^\/admin\/monetisation\/mises-en-avant$/, "Mises en avant · Admin Seek"],
 ];
 

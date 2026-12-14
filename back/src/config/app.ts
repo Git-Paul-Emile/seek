@@ -43,6 +43,7 @@ import proprietairesRouter, { ownerScoreRouter } from "../routes/trustScore.rout
 import monetisationRouter from "../routes/monetisation.routes.js";
 import salleRouter from "../routes/salle.routes.js";
 import abonnementRouter from "../routes/abonnement.routes.js";
+import chargeRouter from "../routes/charge.routes.js";
 import ownerBailRouter from "../routes/ownerBail.routes.js";
 import signalementRouter from "../routes/signalement.routes.js";
 import configSiteRouter from "../routes/configSite.routes.js";
@@ -250,6 +251,9 @@ app.use('/api/salles', salleRouter);
 
 // Abonnements propriétaires (quota d'annonces)
 app.use('/api/abonnements', abonnementRouter);
+
+// Charges de la plateforme (administration)
+app.use('/api/charges', chargeRouter);
 
 // Configuration globale du site (Footer, Contact)
 app.use('/api/config-site', configSiteRouter);

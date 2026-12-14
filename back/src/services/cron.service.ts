@@ -6,6 +6,7 @@ import { emitBailUpdated } from "./socket.service.js";
 import { reconcilierSessionsEnAttente } from "./paiementConfirmation.service.js";
 import { verificationService } from "./verification.service.js";
 import { remettreSallesDisponibles } from "./salle.service.js";
+import { traiterEcheancesCharges } from "./chargeRappel.service.js";
 
 export const initCronJobs = () => {
   // Planification quotidienne à 08:00
@@ -257,6 +258,17 @@ export const initCronJobs = () => {
       if (remises > 0) console.log(`[CRON] ${remises} salle(s) redevenue(s) disponible(s)`);
     } catch (err) {
       console.error("[CRON] Erreur remise en disponibilité des salles :", err);
+      Sentry.captureException(err, { tags: { evenement: "cron" } });
+    }
+  });
+
+  // Toutes les heures : échéances des charges passées avancées, rappels J-7, J-3 et jour même envoyés une seule fois.
+  cron.schedule("35 * * * *", async () => {
+    try {
+      const { avancees, rappels } = await traiterEcheancesCharges();
+      if (avancees + rappels > 0) console.log(`[CRON] Charges : ${avancees} échéance(s) avancée(s), ${rappels} rappel(s) envoyé(s)`);
+    } catch (err) {
+      console.error("[CRON] Erreur échéances des charges :", err);
       Sentry.captureException(err, { tags: { evenement: "cron" } });
     }
   });

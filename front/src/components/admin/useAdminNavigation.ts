@@ -13,6 +13,7 @@ import {
   Settings2,
   Megaphone,
   Ban,
+  Receipt,
   Users,
   Building2,
   type LucideIcon,
@@ -118,6 +119,15 @@ export function useAdminNavigation() {
             { to: "/admin/monetisation/config", label: "Monétisation" },
             { to: "/admin/monetisation/plans", label: "Plans d'abonnement" },
             { to: "/admin/monetisation/abonnements", label: "Abonnements" },
+          ],
+        },
+        {
+          to: "/admin/charges",
+          label: "Charges",
+          icon: Receipt,
+          enfants: [
+            { to: "/admin/charges", label: "Charges" },
+            { to: "/admin/charges/categories", label: "Catégories" },
           ],
         },
       ],

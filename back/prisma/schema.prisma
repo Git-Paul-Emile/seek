@@ -1267,3 +1267,92 @@ model AbonnementProprietaire {
 
   @@index([proprietaireId, dateFin])
 }
+
+// ─── Charges de la plateforme ─────────────────────────────────────────────────
+
+/// Rythme auquel le montant saisi est dû. PONCTUELLE : dépense unique, jamais comptée comme récurrente.
+enum PeriodiciteCharge {
+  JOUR
+  SEMAINE
+  MOIS
+  ANNEE
+  PONCTUELLE
+}
+
+/// SUSPENDU : sort des totaux tout de suite. RESILIE : sort des totaux à partir de dateFin.
+enum StatutCharge {
+  ACTIF
+  SUSPENDU
+  RESILIE
+}
+
+enum ActionHistoriqueCharge {
+  CREATION
+  MODIFICATION
+  RESILIATION
+}
+
+/// Catégorie de charge (hébergement, stockage, communication...), gérée par l'admin.
+model CategorieCharge {
+  id        String   @id @default(uuid())
+  nom       String   @unique
+  ordre     Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  charges   Charge[]
+}
+
+/// Service payant ou dépense de Seek. Montant en FCFA entiers, pour une période de sa périodicité.
+/// Purement informatif : aucun paiement n'est suivi, seules les échéances déclenchent des rappels.
+model Charge {
+  id                String             @id @default(uuid())
+  nom               String
+  description       String?
+  categorieId       String
+  fournisseur       String
+  montant           Int
+  periodicite       PeriodiciteCharge
+  /// Début de la charge ; pour une dépense ponctuelle, date de la dépense.
+  dateDebut         DateTime           @db.Date
+  /// Prochain renouvellement (vide pour une dépense ponctuelle). Avancé automatiquement une fois passé.
+  prochaineEcheance DateTime?          @db.Date
+  /// Résiliation : la charge n'est plus comptée à partir de ce jour.
+  dateFin           DateTime?          @db.Date
+  statut            StatutCharge       @default(ACTIF)
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  categorie         CategorieCharge    @relation(fields: [categorieId], references: [id], onDelete: Restrict)
+  historique        ChargeHistorique[]
+  rappels           ChargeRappel[]
+
+  @@index([statut, periodicite])
+  @@index([prochaineEcheance])
+  @@index([categorieId])
+}
+
+/// Trace de chaque création, modification et résiliation : l'état d'avant et d'après.
+model ChargeHistorique {
+  id         String                 @id @default(uuid())
+  chargeId   String
+  action     ActionHistoriqueCharge
+  adminId    String?
+  adminEmail String?
+  avant      Json?
+  apres      Json
+  createdAt  DateTime               @default(now())
+  charge     Charge                 @relation(fields: [chargeId], references: [id], onDelete: Cascade)
+
+  @@index([chargeId, createdAt])
+}
+
+/// Rappel d'échéance déjà envoyé : un seul envoi par charge, échéance et délai (7, 3 ou 0 jour).
+model ChargeRappel {
+  id        String   @id @default(uuid())
+  chargeId  String
+  echeance  DateTime @db.Date
+  joursAvant Int
+  envoyeLe  DateTime @default(now())
+  charge    Charge   @relation(fields: [chargeId], references: [id], onDelete: Cascade)
+
+  @@unique([chargeId, echeance, joursAvant])
+}

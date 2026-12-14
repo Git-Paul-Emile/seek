@@ -18,6 +18,7 @@ import { FormulePremiumSeeder } from './seeders/formulePremium.seeder.js';
 import { ConfigSiteSeeder } from './seeders/configSite.seeder.js';
 import { ConfigMonetisationSeeder } from './seeders/configMonetisation.seeder.js';
 import { PlanAbonnementSeeder } from './seeders/planAbonnement.seeder.js';
+import { ChargeSeeder } from './seeders/charge.seeder.js';
 import { PageLegaleSeeder } from './seeders/pageLegale.seeder.js';
 import { ChampSeeder } from './seeders/champ.seeder.js';
 import { ProprietaireSeeder } from './seeders/proprietaire.seeder.js';
@@ -53,6 +54,7 @@ dotenv.config();
  * 13.  FormulePremium   (upsert)
  * 14.  ConfigMonetisation (indépendant ; une configuration existante n'est pas modifiée)
  * 15.  PlanAbonnement   (upsert par nom ; un plan existant n'est pas modifié)
+ *      Charge           (catégories en upsert, charges d'exemple si aucune — dépend de Admin)
  * 16.  PageLegale       (indépendant)
  * 17.  Champ            (dépend de TypeLogement)
  * 18.  Proprietaire     (indépendant)
@@ -87,6 +89,7 @@ const SEEDERS: readonly Seeder[] = [
   new FormulePremiumSeeder(),
   new ConfigMonetisationSeeder(),
   new PlanAbonnementSeeder(),
+  new ChargeSeeder(),
   new PageLegaleSeeder(),
   new ChampSeeder(),
   new ProprietaireSeeder(),
