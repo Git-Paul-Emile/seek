@@ -32,4 +32,10 @@ export function futureDate(daysAheadMax: number): Date {
   return faker.date.soon({ days: daysAheadMax });
 }
 
+/** Jour situé dans n jours, à minuit UTC : la forme d'une date de retour de salle. */
+export function jourFutur(jours: number): Date {
+  const maintenant = new Date();
+  return new Date(Date.UTC(maintenant.getUTCFullYear(), maintenant.getUTCMonth(), maintenant.getUTCDate() + jours));
+}
+
 export { faker };

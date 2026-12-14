@@ -36,6 +36,11 @@ function moisEntre(debut: Date, fin: Date): Date[] {
   return dates;
 }
 
+
+/** Valeurs écrites par l'application quand un loyer est soldé (paiementConfirmation et enregistrerPaiementEspeces). */
+const REGLEMENT_SASPAY = { modePaiement: 'SASPay', source: 'SASPAY' } as const;
+const REGLEMENT_ESPECES = { modePaiement: 'Espèces', source: 'PROPRIETAIRE' } as const;
+
 export class BailLocationSeeder implements Seeder {
   readonly name = 'BailLocationSeeder';
 
@@ -48,7 +53,7 @@ export class BailLocationSeeder implements Seeder {
 
     const proprietaires = await prisma.proprietaire.findMany({
       include: {
-        biens: { where: { typeTransaction: { slug: 'location' } }, include: { typeLogement: true } },
+        biens: { where: { usage: 'HABITATION' }, include: { typeLogement: true } },
         locataire: { where: { statut: StatutLocataire.ACTIF } },
       },
     });
@@ -96,7 +101,7 @@ export class BailLocationSeeder implements Seeder {
           cautionVersee,
           jourLimitePaiement: randomInt(1, 10),
           delaiGrace: randomInt(3, 7),
-          frequencePaiement: 'Mensuel',
+          frequencePaiement: 'mensuel',
           statut,
           motifResiliation: statut === StatutBail.RESILIE ? 'Non-paiement répété des loyers' : undefined,
           initiePar: 'PROPRIETAIRE',
@@ -140,11 +145,20 @@ export class BailLocationSeeder implements Seeder {
       const finEcheancier = dateFinBail ?? now;
       const echeances = moisEntre(dateDebutBail, statut === StatutBail.EN_ATTENTE ? dateDebutBail : (finEcheancier < now ? finEcheancier : now));
 
-      for (const dateEcheance of echeances) {
+      // Les loyers se règlent dans l'ordre : les mois échus sont payés, sauf éventuellement les derniers.
+      const nbEchus = echeances.filter((d) => d < now).length;
+      const nbImpayes = Math.min(nbEchus, pick([0, 0, 0, 1, 2]));
+
+      for (const [index, dateEcheance] of echeances.entries()) {
         const estPassee = dateEcheance < now;
-        const statutPaiement = estPassee
-          ? pick<StatutPaiement>([StatutPaiement.PAYE, StatutPaiement.PAYE, StatutPaiement.PAYE, StatutPaiement.EN_RETARD])
-          : StatutPaiement.A_VENIR;
+        const statutPaiement = !estPassee
+          ? StatutPaiement.A_VENIR
+          : index >= nbEchus - nbImpayes
+            ? StatutPaiement.EN_RETARD
+            : StatutPaiement.PAYE;
+        // Deux façons réelles de solder un loyer : en ligne par SasPay, ou en espèces saisies par le propriétaire.
+        const reglement = pick([REGLEMENT_SASPAY, REGLEMENT_SASPAY, REGLEMENT_ESPECES]);
+        const reference = reglement === REGLEMENT_SASPAY ? faker.string.alphanumeric(12).toUpperCase() : undefined;
 
         const echeance = await prisma.echeancierLoyer.create({
           data: {
@@ -155,11 +169,17 @@ export class BailLocationSeeder implements Seeder {
             dateEcheance,
             montant: montantLoyer,
             statut: statutPaiement,
-            datePaiement: statutPaiement === StatutPaiement.PAYE ? dateEcheance : undefined,
-            modePaiement: statutPaiement === StatutPaiement.PAYE ? pick(['Wave', 'Orange Money', 'Virement bancaire']) : undefined,
-            reference: statutPaiement === StatutPaiement.PAYE ? faker.string.alphanumeric(10).toUpperCase() : undefined,
-            confirmeParProprietaire: statutPaiement === StatutPaiement.PAYE,
-            dateConfirmation: statutPaiement === StatutPaiement.PAYE ? dateEcheance : undefined,
+            ...(statutPaiement === StatutPaiement.PAYE
+              ? {
+                  datePaiement: dateEcheance,
+                  modePaiement: reglement.modePaiement,
+                  reference,
+                  sourceEnregistrement: reglement.source,
+                  // Un loyer SasPay vérifié est soldé sans confirmation ; des espèces sont saisies par le propriétaire lui-même.
+                  confirmeParProprietaire: reglement === REGLEMENT_ESPECES,
+                  dateConfirmation: dateEcheance,
+                }
+              : {}),
           },
         });
 
@@ -182,9 +202,10 @@ export class BailLocationSeeder implements Seeder {
               type: TypePaiement.PAIEMENT_LOYER,
               statut: StatutTransaction.CONFIRME,
               montant: montantLoyer,
-              modePaiement: pick(['Wave', 'Orange Money', 'Virement bancaire']),
-              provider: pick(['WAVE', 'ORANGE_MONEY', 'BANQUE']),
-              reference: faker.string.alphanumeric(12).toUpperCase(),
+              modePaiement: reglement.modePaiement,
+              provider: reglement.modePaiement,
+              reference,
+              metadata: { sourceEnregistrement: reglement.source },
               dateInitiation: dateEcheance,
               dateConfirmation: dateEcheance,
               bienId: bien.id,

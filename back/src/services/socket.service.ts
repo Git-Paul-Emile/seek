@@ -1,5 +1,6 @@
 import { Server as SocketIOServer, type Socket } from "socket.io";
 import type { Server as HTTPServer } from "http";
+import type { UsageBien } from "../generated/prisma/enums.js";
 import { getAllowedFrontendOrigins } from "../config/external.js";
 import { identifierAdmin, identifierLocataire, identifierProprietaire } from "./socketAuth.service.js";
 
@@ -82,7 +83,7 @@ export interface PropertyAlertPayload {
   bienId: string;
   titre: string;
   typeLogement: string;
-  typeTransaction: string;
+  usage: UsageBien | null;
   prix: number;
   localisation: string;
 }
@@ -320,9 +321,7 @@ export const emitPropertyAlert = async (bienId: string): Promise<void> => {
       typeLogement: {
         select: { nom: true }
       },
-      typeTransaction: {
-        select: { nom: true }
-      },
+      usage: true,
       prix: true,
       ville: true,
       quartier: true,
@@ -336,7 +335,7 @@ export const emitPropertyAlert = async (bienId: string): Promise<void> => {
     // Vérifier si le bien correspond aux critères de l'alerte
     const correspond = (
       (!normalize(alert.typeLogement) || normalize(alert.typeLogement) === normalize(bien.typeLogement?.nom)) &&
-      (!normalize(alert.typeTransaction) || normalize(alert.typeTransaction) === normalize(bien.typeTransaction?.nom)) &&
+      (!alert.usage || alert.usage === bien.usage) &&
       (!normalize(alert.ville) || normalize(alert.ville) === normalize(bien.ville)) &&
       (!normalize(alert.quartier) || normalize(alert.quartier) === normalize(bien.quartier)) &&
       (!alert.prixMin || (bien.prix && bien.prix >= alert.prixMin)) &&
@@ -350,7 +349,7 @@ export const emitPropertyAlert = async (bienId: string): Promise<void> => {
         bienId,
         titre: bien.titre || "",
         typeLogement: bien.typeLogement?.nom || "",
-        typeTransaction: bien.typeTransaction?.nom || "",
+        usage: bien.usage,
         prix: bien.prix || 0,
         localisation: `${bien.ville || ""}, ${bien.quartier || ""}`,
       };

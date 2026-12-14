@@ -9,10 +9,13 @@ export class ConfigMonetisationSeeder implements Seeder {
   async run(prisma: PrismaClient): Promise<void> {
     await prisma.configMonetisation.upsert({
       where: { id: ID_CONFIG },
+      // Une configuration existante appartient à l'admin : le seed ne la modifie pas.
       update: {},
       create: {
         id: ID_CONFIG,
         miseEnAvantActive: true,
+        abonnementsActifs: true,
+        quotaAnnoncesGratuites: 3,
       },
     });
     console.log('  ✔ Configuration de monétisation créée');

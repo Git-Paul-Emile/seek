@@ -7,6 +7,7 @@ import { useComparison } from "@/context/ComparisonContext";
 import { useFavoriToggle } from "@/hooks/useFavoriToggle";
 import { NO_BREAK_SPACE, formatFcfa, formatMontant, libelleFrequence } from "@/lib/fcfa";
 import { cn } from "@/lib/utils";
+import { LIBELLE_USAGE, type UsageBien } from "@/lib/usage";
 
 // Carte d'annonce de la charte (planche « Carte d'annonce ») :
 // 1 photo 4:3, 2 prix en FCFA, 3 titre et quartier, 4 trois caractéristiques.
@@ -27,7 +28,7 @@ export interface AnnonceCarteData {
   nbSdb: number | null;
   estMisEnAvant?: boolean;
   typeLogement?: { nom: string; slug: string } | null;
-  typeTransaction?: { nom: string; slug: string } | null;
+  usage?: UsageBien | null;
 }
 
 interface ListingCardProps {
@@ -60,6 +61,7 @@ function Prix({ annonce, size }: { annonce: AnnonceCarteData; size: "md" | "lg" 
   const baisse = annonce.prixAncien && annonce.prixAncien > annonce.prix ? annonce.prixAncien : null;
   return (
     <p className="tabular flex flex-wrap items-baseline gap-x-1">
+      {annonce.usage === "EVENEMENTIEL" && <span className="text-caption text-texte2">À partir de</span>}
       <span className={cn("font-extrabold text-encre", size === "lg" ? "text-h3" : "text-price")}>
         {formatFcfa(annonce.prix)}
       </span>
@@ -76,7 +78,7 @@ function Prix({ annonce, size }: { annonce: AnnonceCarteData; size: "md" | "lg" 
 
 function Vignette({ annonce, priority, compact }: { annonce: AnnonceCarteData; priority: boolean; compact: boolean }) {
   const photo = annonce.photos[0];
-  const transaction = annonce.typeTransaction?.slug === "vente" ? "Vente" : annonce.typeTransaction ? "Location" : null;
+  const transaction = annonce.usage ? LIBELLE_USAGE[annonce.usage] : null;
   return (
     <div className="relative h-full w-full overflow-hidden bg-surface">
       {photo ? (

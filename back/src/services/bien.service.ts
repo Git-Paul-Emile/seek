@@ -6,7 +6,9 @@ import { sanitizeBienChamps } from "./bienChampsAuthorization.service.js";
 import type { ListAnnoncesAdminQuery, SaveDraftInput } from "../validators/bien.validator.js";
 import { AppError } from "../utils/AppError.js";
 import { StatusCodes } from "http-status-codes";
-import type { StatutAnnonce } from "../generated/prisma/enums.js";
+import type { StatutAnnonce, UsageBien } from "../generated/prisma/enums.js";
+import { LIBELLES_USAGE } from "../types/usage.types.js";
+import { verifierQuotaAvantSoumission } from "./abonnement.service.js";
 import { prisma } from "../config/database.js";
 import { computeScoreForProprietaire } from "./trustScore.service.js";
 import { emitPropertyAlert, fetchAndEmitStatsGlobales, emitBienUpdated } from "./socket.service.js";
@@ -15,6 +17,60 @@ import { getLogoFiligraneBuffer } from "./configSite.service.js";
 import { randomUUID } from "node:crypto";
 import { planifierTraitementMedias, type FichierMedia } from "./mediasBien.queue.js";
 import { EtablissementsIndisponiblesError, rechercherEtablissementsProches } from "./overpass.service.js";
+
+// ─── Usage du bien ────────────────────────────────────────────────────────────
+
+/** Refuse un type de bien que l'admin n'a pas ouvert à cet usage (par exemple une salle des fêtes en habitation). */
+const verifierUsageCompatible = async (usage: UsageBien | null | undefined, typeLogementId: string | null | undefined) => {
+  if (!usage || !typeLogementId) return;
+  const type = await prisma.typeLogement.findUnique({ where: { id: typeLogementId }, select: { nom: true, usages: true } });
+  if (type && !type.usages.includes(usage)) {
+    throw new AppError(`Le type « ${type.nom} » n'est pas proposé pour ${LIBELLES_USAGE[usage]}.`, StatusCodes.BAD_REQUEST);
+  }
+};
+
+/** Un bien loué (bail en attente ou en cours) ne peut pas changer d'usage : le bail et ses loyers en dépendent. */
+const verifierChangementUsage = async (bienId: string, usageActuel: UsageBien | null, nouvelUsage: UsageBien | null | undefined) => {
+  if (nouvelUsage === undefined || nouvelUsage === usageActuel || usageActuel !== "HABITATION") return;
+  const bailEnCours = await prisma.bailLocation.findFirst({
+    where: { bienId, statut: { in: ["EN_ATTENTE", "ACTIF", "EN_PREAVIS", "EN_RENOUVELLEMENT"] } },
+    select: { id: true },
+  });
+  if (bailEnCours) {
+    throw new AppError("Ce bien a un bail en cours : terminez-le avant de changer l'usage du bien.", StatusCodes.CONFLICT);
+  }
+};
+
+/** Une salle n'a de capacité ni de disponibilité que sous l'usage « événementiel ». */
+const SANS_SALLE = { capaciteAccueil: null, disponibiliteSalle: null } as const;
+
+/**
+ * Champs sans objet pour un usage : une vente se paie une fois, sans caution ni charges ; seule
+ * une salle a une capacité d'accueil et une disponibilité, et son prix « à partir de » suit son tarif le plus bas.
+ */
+const champsSelonUsage = async (
+  bienId: string | undefined,
+  usage: UsageBien | null | undefined
+): Promise<Partial<BienRepository.BienData>> => {
+  if (usage === "VENTE") return { frequencePaiement: "unique", caution: null, chargesIncluses: false, ...SANS_SALLE };
+  if (usage === "HABITATION") return { ...SANS_SALLE };
+  if (usage === "EVENEMENTIEL") {
+    const [plusBas, actuel] = bienId
+      ? await Promise.all([
+          prisma.tarifSalle.aggregate({ where: { bienId }, _min: { montant: true } }),
+          prisma.bien.findUnique({ where: { id: bienId }, select: { disponibiliteSalle: true } }),
+        ])
+      : [null, null];
+    return {
+      frequencePaiement: null,
+      chargesIncluses: false,
+      ...(plusBas?._min.montant ? { prix: plusBas._min.montant } : {}),
+      // Une salle qui vient d'un autre usage commence disponible ; sinon le propriétaire garde son réglage.
+      ...(actuel?.disponibiliteSalle ? {} : { disponibiliteSalle: "DISPONIBLE" as const, disponibleLe: null }),
+    };
+  }
+  return {};
+};
 
 // ─── Établissements proches ───────────────────────────────────────────────────
 
@@ -75,15 +131,20 @@ export const saveDraft = async (
   // sur celui déjà enregistré pour ne pas valider contre "aucun type".
   const effectiveTypeLogementId =
     bienExistant && rest.typeLogementId === undefined ? bienExistant.typeLogementId : rest.typeLogementId;
+  const effectiveUsage = bienExistant && rest.usage === undefined ? bienExistant.usage : rest.usage;
+  await verifierUsageCompatible(effectiveUsage, effectiveTypeLogementId);
+  if (bienExistant) await verifierChangementUsage(bienExistant.id, bienExistant.usage, rest.usage);
   const sanitizedChamps = await sanitizeBienChamps({ ...rest, typeLogementId: effectiveTypeLogementId });
   const data: BienRepository.BienData = {
     ...rest,
     ...sanitizedChamps,
+    ...(await champsSelonUsage(bienExistant?.id, effectiveUsage)),
     proprietaireId,
     // Les nouvelles photos et la nouvelle vidéo sont ajoutées par le traitement en file.
     photos: existingPhotos,
     videoUrl: existingVideoUrl ?? null,
-    disponibleLe: disponibleLe ? new Date(disponibleLe) : null,
+    // Une salle tient sa date de retour depuis sa gestion (disponibilité), pas depuis le formulaire d'annonce.
+    ...(effectiveUsage === "EVENEMENTIEL" ? {} : { disponibleLe: disponibleLe ? new Date(disponibleLe) : null }),
   };
 
   let saved;
@@ -106,8 +167,9 @@ export const saveDraft = async (
 
   if (!avecFichiers) return { bien: saved, traitementId: null };
 
-  // Refuser tout de suite une soumission incomplète plutôt qu'après l'envoi des fichiers.
+  // Refuser tout de suite une soumission incomplète ou hors quota plutôt qu'après l'envoi des fichiers.
   if (soumettre) {
+    await verifierQuotaAvantSoumission(proprietaireId, saved.id);
     const manquants = await champsManquantsPublication(saved, saved.photos.length + photoFiles.length);
     if (manquants.length > 0) {
       throw new AppError(`Champs requis manquants pour la publication : ${manquants.join(", ")}`, StatusCodes.BAD_REQUEST);
@@ -148,7 +210,8 @@ export const ajouterMediasTraites = async (
 interface BienAPublier {
   titre: string | null;
   typeLogementId: string | null;
-  typeTransactionId: string | null;
+  usage: UsageBien | null;
+  capaciteAccueil: number | null;
   statutBienId: string | null;
   region: string | null;
   ville: string | null;
@@ -164,7 +227,8 @@ const champsManquantsPublication = async (
   const missing: string[] = [];
   if (!bien.titre?.trim()) missing.push("titre");
   if (!bien.typeLogementId) missing.push("type de logement");
-  if (!bien.typeTransactionId) missing.push("type de transaction");
+  if (!bien.usage) missing.push("usage du bien (location, espace événementiel ou vente)");
+  if (bien.usage === "EVENEMENTIEL" && !bien.capaciteAccueil) missing.push("capacité d'accueil");
   if (!bien.statutBienId) missing.push("statut du bien");
   if (!bien.region?.trim()) missing.push("région");
   if (!bien.ville?.trim()) missing.push("ville / commune");
@@ -205,6 +269,9 @@ export const soumettreAnnonce = async (bienId: string, proprietaireId: string) =
     throw new AppError("Cette annonce ne peut pas être soumise dans son état actuel", StatusCodes.BAD_REQUEST);
   }
 
+  // L'admin a pu fermer ce type de bien à cet usage depuis l'enregistrement du brouillon.
+  await verifierUsageCompatible(bien.usage, bien.typeLogementId);
+  await verifierQuotaAvantSoumission(proprietaireId, bienId);
   const missing = await champsManquantsPublication(bien, bien.photos?.length ?? 0);
   if (missing.length > 0) {
     throw new AppError(
@@ -411,7 +478,7 @@ export const validerAnnonce = async (
 
     const matches = alertesActives.filter((alerte) => (
       (!normalize(alerte.typeLogement) || normalize(alerte.typeLogement) === normalize(result.typeLogement?.nom)) &&
-      (!normalize(alerte.typeTransaction) || normalize(alerte.typeTransaction) === normalize(result.typeTransaction?.nom)) &&
+      (!alerte.usage || alerte.usage === result.usage) &&
       (!normalize(alerte.ville) || normalize(alerte.ville) === normalize(result.region ?? result.ville)) &&
       (!normalize(alerte.quartier) || normalize(alerte.quartier) === normalize(result.quartier)) &&
       (!alerte.prixMin || (result.prix && result.prix >= alerte.prixMin)) &&
@@ -559,7 +626,7 @@ export const searchAnnoncePubliques = async (params: {
   ville?: string;
   quartier?: string;
   typeLogementSlug?: string;
-  typeTransactionSlug?: string;
+  usage?: UsageBien;
   statutBienSlug?: string;
   proprietaireVerification?: string;
   prixMin?: number;

@@ -5,16 +5,16 @@ import { ListingCard, ListingCardSkeleton } from "@/components/annonces/ListingC
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/Chip";
 import { useRecherchePublique } from "@/hooks/useRecherche";
+import { LIBELLE_USAGE, USAGE_URL, USAGES_BIEN, type UsageBien } from "@/lib/usage";
 
 // « Annonces à la une » : cinq annonces maximum, mises en avant Premium d'abord,
 // puis les plus récentes pour compléter.
 
-type Filtre = "toutes" | "location" | "vente";
+type Filtre = "toutes" | UsageBien;
 
 const FILTRES: { value: Filtre; label: string }[] = [
   { value: "toutes", label: "Toutes" },
-  { value: "location", label: "Location" },
-  { value: "vente", label: "Vente" },
+  ...USAGES_BIEN.map((usage) => ({ value: usage, label: LIBELLE_USAGE[usage] })),
 ];
 
 const NOMBRE_ANNONCES = 5;
@@ -25,7 +25,7 @@ const PropertiesSection = () => {
     featuredFirst: "1",
     limit: NOMBRE_ANNONCES,
     page: 1,
-    ...(filtre !== "toutes" ? { typeTransaction: filtre } : {}),
+    ...(filtre !== "toutes" ? { usage: USAGE_URL[filtre] } : {}),
   });
   const annonces = data?.items ?? [];
   const voirToutHref = "/annonces";

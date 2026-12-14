@@ -8,7 +8,7 @@ import { AppError } from "../../utils/AppError.js";
 
 export type PaymentStatus = "PENDING" | "SUCCESS" | "FAILED" | "NOT_FOUND" | "UNKNOWN";
 
-export type OnlinePaymentKind = "rent" | "premium";
+export type OnlinePaymentKind = "rent" | "premium" | "subscription";
 
 export interface CheckoutRequest {
   /** Montant entier dans la devise (XOF n'a pas de centimes). */

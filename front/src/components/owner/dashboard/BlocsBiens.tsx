@@ -86,7 +86,7 @@ export function ApercuBiensTable({ lignes, moisCourant }: { lignes: LigneBienApe
           <tr className="border-b border-filet">
             <th scope="col" className={entete}>Bien</th>
             <th scope="col" className={entete}>Locataire</th>
-            <th scope="col" className={`${entete} pr-8 text-right`}>Loyer</th>
+            <th scope="col" className={`${entete} pr-8 text-right`}>Loyer ou prix</th>
             <th scope="col" className={entete}>{moisCourant}</th>
             <th scope="col" className={entete}>Statut</th>
           </tr>

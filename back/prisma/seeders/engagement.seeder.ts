@@ -88,7 +88,6 @@ export class EngagementSeeder implements Seeder {
     if (existingAlertes < NB_ALERTES) {
       const villes = [...new Set(biens.map((b) => b.ville).filter((v): v is string => !!v))];
       const typesLogement = await prisma.typeLogement.findMany();
-      const typesTransaction = await prisma.typeTransaction.findMany();
 
       for (let i = existingAlertes; i < NB_ALERTES; i++) {
         const avecCompte = Math.random() < 0.6;
@@ -99,7 +98,7 @@ export class EngagementSeeder implements Seeder {
             comptePublicId: avecCompte ? pick(comptesPublics).id : undefined,
             ville: pick(villes),
             typeLogement: pick(typesLogement).nom,
-            typeTransaction: pick(typesTransaction).nom,
+            usage: pick(['HABITATION', 'EVENEMENTIEL', 'VENTE'] as const),
             prixMin,
             prixMax: prixMin + randomInt(50, 300) * 1000,
             canalPrefere: pick(['SMS', 'EMAIL']),

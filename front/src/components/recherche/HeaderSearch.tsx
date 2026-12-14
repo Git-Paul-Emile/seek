@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { Building2, CalendarDays, Search } from "lucide-react";
 import { LocationField, SearchField } from "@/components/home/HomeSearchForm";
-import { BUDGETS, lireValeurLieu, valeurDepuisFiltresLieu, valeurQuartier, valeurRegion, valeurVille, type TransactionChoice, type LieuGroup } from "@/hooks/useHomeSearch";
+import { BUDGETS, lireValeurLieu, valeurDepuisFiltresLieu, valeurQuartier, valeurRegion, valeurVille, type LieuGroup } from "@/hooks/useHomeSearch";
+import { libelleBudget } from "@/lib/usage";
 import { useLieux } from "@/hooks/useRecherche";
 import { useRechercheFilters } from "@/hooks/useRechercheFilters";
 import { useTypeLogements } from "@/hooks/useTypeLogements";
@@ -48,8 +49,8 @@ export function HeaderSearch() {
     [lieux],
   );
 
-  const transaction: TransactionChoice = filters.get("typeTransaction") === "vente" ? "vente" : "location";
-  const budgetOptions = BUDGETS[transaction].map((value) => ({
+  const usage = filters.usage;
+  const budgetOptions = BUDGETS[usage ?? "HABITATION"].map((value) => ({
     value: String(value),
     label: `Jusqu'à ${formatFcfa(value)}`,
   }));
@@ -89,7 +90,7 @@ export function HeaderSearch() {
             appliquer({ type: nextType });
           }}
           placeholder="Tous les types"
-          options={types.map((item) => ({ value: item.slug, label: item.nom }))}
+          options={types.filter((item) => !usage || item.usages.includes(usage)).map((item) => ({ value: item.slug, label: item.nom }))}
           compact
         />
 
@@ -108,7 +109,7 @@ export function HeaderSearch() {
         />
 
         <SearchField
-          label={transaction === "location" ? "Budget par mois" : "Budget"}
+          label={libelleBudget(usage)}
           icon={CalendarDays}
           value={budget}
           onChange={(nextBudget) => {

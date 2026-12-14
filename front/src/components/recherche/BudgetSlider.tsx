@@ -1,22 +1,24 @@
 import * as Slider from "@radix-ui/react-slider";
 import { formatMontant } from "@/lib/fcfa";
+import type { UsageBien } from "@/lib/usage";
 
 // Curseur double du budget (planche « Alertes et fenêtres », tiroir Filtres).
 
-const BORNES = {
-  location: { max: 2_000_000, pas: 25_000 },
-  vente: { max: 500_000_000, pas: 1_000_000 },
-} as const;
+const BORNES: Record<UsageBien, { max: number; pas: number; libelle: string }> = {
+  HABITATION: { max: 2_000_000, pas: 25_000, libelle: "Budget mensuel" },
+  EVENEMENTIEL: { max: 2_000_000, pas: 10_000, libelle: "Budget par événement" },
+  VENTE: { max: 500_000_000, pas: 1_000_000, libelle: "Budget" },
+};
 
 interface BudgetSliderProps {
-  transaction: "location" | "vente";
+  usage: UsageBien;
   min: string;
   max: string;
   onChange: (min: string | null, max: string | null) => void;
 }
 
-export function BudgetSlider({ transaction, min, max, onChange }: BudgetSliderProps) {
-  const bornes = BORNES[transaction];
+export function BudgetSlider({ usage, min, max, onChange }: BudgetSliderProps) {
+  const bornes = BORNES[usage];
   const valeurMin = min ? Math.min(Number(min), bornes.max) : 0;
   const valeurMax = max ? Math.min(Number(max), bornes.max) : bornes.max;
   const libelleMax = max ? formatMontant(valeurMax) : `${formatMontant(bornes.max)} et +`;
@@ -25,7 +27,7 @@ export function BudgetSlider({ transaction, min, max, onChange }: BudgetSliderPr
     <div>
       <div className="flex items-baseline justify-between gap-4">
         <span id="budget-label" className="text-body-m font-semibold text-encre">
-          {transaction === "location" ? "Budget mensuel" : "Budget"}
+          {bornes.libelle}
         </span>
         <span className="tabular text-body-m font-semibold text-encre">
           {formatMontant(valeurMin)} à {libelleMax} FCFA

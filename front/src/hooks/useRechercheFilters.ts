@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
 import type { RechercheParams } from "@/api/bien";
+import { USAGE_URL, usageDepuisRecherche } from "@/lib/usage";
 
 // Filtres de la page Recherche. L'URL est la seule source de vérité (rules/10-stack/frontend.md) :
 // partage de lien, retour arrière et rechargement donnent exactement la même liste.
@@ -23,7 +24,7 @@ const VALUE_KEYS = [
   "ville",
   "quartier",
   "typeLogement",
-  "typeTransaction",
+  "usage",
   "prixMin",
   "prixMax",
   "chambres",
@@ -63,7 +64,10 @@ export function toApiParams(sp: URLSearchParams, pageSize = PAGE_SIZE): Recherch
     ville: sp.get("ville") || undefined,
     quartier: sp.get("quartier") || undefined,
     typeLogement: sp.get("typeLogement") || undefined,
-    typeTransaction: sp.get("typeTransaction") || undefined,
+    usage: (() => {
+      const usage = usageDepuisRecherche(sp);
+      return usage ? USAGE_URL[usage] : undefined;
+    })(),
     prixMin: toNumber(sp.get("prixMin")),
     prixMax: toNumber(sp.get("prixMax")),
     chambres: toNumber(sp.get("chambres")),
@@ -98,6 +102,8 @@ export function useRechercheFilters() {
       if (value === null || value === "") next.delete(key);
       else next.set(key, value);
     });
+    // Les anciens liens portaient ?typeTransaction= : choisir un usage le remplace.
+    if ("usage" in changes) next.delete("typeTransaction");
     if (options.resetPage !== false) next.delete("page");
     setSearchParams(next);
   };
@@ -131,6 +137,8 @@ export function useRechercheFilters() {
   return {
     searchParams,
     apiParams,
+    /** Usage recherché, y compris depuis un ancien lien ?typeTransaction=. */
+    usage: usageDepuisRecherche(searchParams),
     get,
     isOn,
     toggle,

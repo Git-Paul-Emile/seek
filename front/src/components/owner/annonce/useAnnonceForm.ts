@@ -4,8 +4,8 @@ import { toast } from "sonner";
 import { format } from "date-fns";
 import { fetchTraitementMedias, type Bien, type SaveDraftPayload, type TraitementMedias } from "@/api/bien";
 import { messageErreurApi } from "@/lib/erreurApi";
+import type { UsageBien } from "@/lib/usage";
 import type { TypeLogement } from "@/api/typeLogement";
-import type { TypeTransaction } from "@/api/typeTransaction";
 import type { StatutBien } from "@/api/statutBien";
 import { fetchQuartierProche, fetchVilles, type Pays, type Region, type Ville, type Quartier } from "@/api/geo";
 import { isAxiosError } from "axios";
@@ -13,7 +13,6 @@ import { fetchChampsForTypeLogement } from "@/api/typeLogementChamp";
 import { fetchEquipementsForTypeLogement } from "@/api/typeLogementEquipement";
 import { fetchMeublesForTypeLogement } from "@/api/typeLogementMeuble";
 import { useTypeLogements } from "@/hooks/useTypeLogements";
-import { useTypeTransactions } from "@/hooks/useTypeTransactions";
 import { useStatutsBien } from "@/hooks/useStatutsBien";
 import { useBienById, useBrouillonBien, useCreateBien, useEnregistrerBrouillon } from "@/hooks/useBien";
 import { useBailActif } from "@/hooks/useBail";
@@ -61,7 +60,10 @@ export interface PhotoLocale {
 
 export interface AnnonceValeurs {
   typeLogement: TypeLogement | null;
-  typeTransaction: TypeTransaction | null;
+  /** Ce que le propriétaire fait du bien : le reste du formulaire en dépend. */
+  usage: UsageBien | null;
+  /** Espace événementiel : nombre maximal de personnes. */
+  capaciteAccueil: string;
   statutBien: StatutBien | null;
   titre: string;
   description: string;
@@ -104,7 +106,7 @@ export interface AnnonceValeurs {
 }
 
 const VALEURS_INITIALES: AnnonceValeurs = {
-  typeLogement: null, typeTransaction: null, statutBien: null, titre: "", description: "",
+  typeLogement: null, usage: null, capaciteAccueil: "", statutBien: null, titre: "", description: "",
   pays: null, region: null, ville: null, quartier: null, latitude: null, longitude: null, positionGps: null, adresse: "", pointRepere: "",
   surface: "", etage: "", nbChambres: 0, nbCuisines: 0, nbSalons: 0, nbSdb: 0, nbWc: 0,
   prix: "", caution: "", frequence: "mensuel", chargesIncluses: false, disponibleLe: "",
@@ -133,6 +135,8 @@ const frequenceValide = (frequence: string | null): string => {
 /** Valeurs du formulaire tirées d'un bien enregistré (hors listes de référence). */
 const valeursDepuisBien = (bien: Bien): Partial<AnnonceValeurs> => ({
   titre: bien.titre ?? "",
+  usage: bien.usage,
+  capaciteAccueil: bien.capaciteAccueil ? String(bien.capaciteAccueil) : "",
   description: bien.description ?? "",
   latitude: bien.latitude,
   longitude: bien.longitude,
@@ -172,7 +176,6 @@ export function useAnnonceForm() {
   const source = editId ? bienAModifier : brouillon ?? undefined;
 
   const types = useTypeLogements();
-  const transactions = useTypeTransactions();
   const statuts = useStatutsBien();
   const paysListe = usePays();
   const { mutateAsync: creerBien, isPending: envoiEnCours } = useCreateBien();
@@ -225,7 +228,7 @@ export function useAnnonceForm() {
   useEffect(() => {
     if (initialiseRef.current === cleReprise) return;
     if (editId ? !bienAModifier : !brouillonCharge) return;
-    if (types.isLoading || transactions.isLoading || statuts.isLoading || paysListe.isLoading) return;
+    if (types.isLoading || statuts.isLoading || paysListe.isLoading) return;
     initialiseRef.current = cleReprise;
     regionInitialiseeRef.current = !source;
     villeInitialiseeRef.current = !source;
@@ -235,14 +238,13 @@ export function useAnnonceForm() {
     maj({
       ...valeursDepuisBien(source),
       typeLogement: types.data?.find((t) => t.id === source.typeLogementId) ?? null,
-      typeTransaction: transactions.data?.find((t) => t.id === source.typeTransactionId) ?? null,
       statutBien: statuts.data?.find((s) => s.id === source.statutBienId) ?? null,
       pays: paysListe.data?.find((p) => p.nom === source.pays) ?? null,
       region: null,
       ville: null,
       quartier: null,
     });
-  }, [cleReprise, editId, bienAModifier, brouillonCharge, source, maj, types.isLoading, transactions.isLoading, statuts.isLoading, paysListe.isLoading, types.data, transactions.data, statuts.data, paysListe.data]);
+  }, [cleReprise, editId, bienAModifier, brouillonCharge, source, maj, types.isLoading, statuts.isLoading, paysListe.isLoading, types.data, statuts.data, paysListe.data]);
 
   useEffect(() => {
     if (!source?.region || regionInitialiseeRef.current || regions.isLoading || !regions.data) return;
@@ -353,6 +355,16 @@ export function useAnnonceForm() {
     }
   };
 
+  /** Change l'usage ; un type de bien qui n'est pas ouvert au nouvel usage est retiré. */
+  const choisirUsage = (usage: UsageBien) => {
+    if (v.usage === usage) return;
+    maj({
+      usage,
+      typeLogement: v.typeLogement && !v.typeLogement.usages.includes(usage) ? null : v.typeLogement,
+      frequence: usage === "VENTE" ? "unique" : v.frequence === "unique" ? "mensuel" : v.frequence,
+    });
+  };
+
   const confirmerChangementType = () => {
     if (!typeEnAttente) return;
     const { type, systeme, personnalises, equipements, meubles } = typeEnAttente;
@@ -375,8 +387,8 @@ export function useAnnonceForm() {
   const erreursEtape = (id: EtapeId): Record<string, string> => {
     const e: Record<string, string> = {};
     if (id === "type") {
+      if (!v.usage) e.usage = "Indiquez ce que vous souhaitez faire de ce bien.";
       if (!v.typeLogement) e.type = "Choisissez le type de bien.";
-      if (!v.typeTransaction) e.transaction = "Indiquez si le bien est à louer ou à vendre.";
     }
     if (id === "localisation") {
       if (!v.pays) e.pays = "Choisissez le pays.";
@@ -386,12 +398,17 @@ export function useAnnonceForm() {
     if (id === "caracteristiques" && surfaceObligatoire && !nombreOuNull(v.surface)) {
       e.surface = "Indiquez la surface en m².";
     }
+    if (id === "caracteristiques" && v.usage === "EVENEMENTIEL" && !nombreOuNull(v.capaciteAccueil)) {
+      e.capacite = "Indiquez combien de personnes la salle accueille.";
+    }
     if (id === "photos" && v.photosExistantes.length + v.nouvellesPhotos.length < PHOTOS_MIN) {
       e.photos = `Ajoutez au moins ${PHOTOS_MIN} photos pour publier l'annonce.`;
     }
     if (id === "prix") {
       if (!v.statutBien) e.statut = "Indiquez si le bien est libre, loué ou en travaux.";
-      if (!nombreOuNull(v.prix)) e.prix = "Indiquez le prix en FCFA.";
+      if (!nombreOuNull(v.prix)) {
+        e.prix = v.usage === "EVENEMENTIEL" ? "Indiquez votre tarif le plus bas en FCFA." : "Indiquez le prix en FCFA.";
+      }
     }
     if (id === "recapitulatif") {
       const description = v.description.trim();
@@ -425,7 +442,8 @@ export function useAnnonceForm() {
     titre: v.titre.trim() || undefined,
     description: v.description.trim() || undefined,
     typeLogementId: v.typeLogement?.id,
-    typeTransactionId: v.typeTransaction?.id,
+    usage: v.usage ?? undefined,
+    capaciteAccueil: v.usage === "EVENEMENTIEL" ? nombreOuNull(v.capaciteAccueil) ?? undefined : undefined,
     statutBienId: v.statutBien?.id,
     pays: v.pays?.nom,
     region: v.region?.nom,
@@ -448,10 +466,12 @@ export function useAnnonceForm() {
     parking: v.parking,
     ascenseur: v.ascenseur,
     prix: nombreOuNull(v.prix) ?? undefined,
-    frequencePaiement: v.frequence,
-    chargesIncluses: v.chargesIncluses,
-    caution: nombreOuNull(v.caution) ?? undefined,
-    disponibleLe: v.disponibleLe || undefined,
+    // Le serveur applique aussi ces règles : une vente se paie une fois, sans caution ni charges.
+    frequencePaiement: v.usage === "HABITATION" ? v.frequence : v.usage === "VENTE" ? "unique" : undefined,
+    chargesIncluses: v.usage === "HABITATION" ? v.chargesIncluses : false,
+    caution: v.usage === "VENTE" ? undefined : nombreOuNull(v.caution) ?? undefined,
+    // Une salle tient sa date « Disponible le » depuis la gestion de sa disponibilité.
+    disponibleLe: v.usage === "EVENEMENTIEL" ? undefined : v.disponibleLe || undefined,
     equipementIds: v.equipementIds,
     meubles: v.meubleIds.map((meubleId) => ({ meubleId, quantite: 1 })),
     champsValeurs: Object.entries(v.champsValeurs)
@@ -637,13 +657,14 @@ export function useAnnonceForm() {
     geolocalisation,
     listes: {
       types: types.data ?? [],
-      transactions: transactions.data ?? [],
+      // Seuls les types que l'admin a ouverts à l'usage choisi sont proposés.
+      typesDeLUsage: v.usage ? (types.data ?? []).filter((t) => t.usages.includes(v.usage as UsageBien)) : [],
       statuts: statuts.data ?? [],
       pays: paysListe.data ?? [],
       regions: regions.data ?? [],
       villes: villes.data ?? [],
       quartiers: quartiers.data ?? [],
-      chargement: types.isLoading || transactions.isLoading || statuts.isLoading,
+      chargement: types.isLoading || statuts.isLoading,
       regionsChargement: regions.isLoading,
       villesChargement: villes.isLoading,
       quartiersChargement: quartiers.isLoading,
@@ -659,6 +680,9 @@ export function useAnnonceForm() {
     champsPersonnalises,
     champsChargement: champsType.isLoading,
     choisirType,
+    choisirUsage,
+    /** Un bien loué ne change pas d'usage tant que son bail n'est pas terminé. */
+    usageVerrouille: Boolean(bailActif) && v.usage === "HABITATION",
     verificationType,
     typeEnAttente,
     confirmerChangementType,

@@ -12,6 +12,9 @@ const api = axios.create({
 export interface ConfigMonetisation {
   id: string;
   miseEnAvantActive: boolean;
+  abonnementsActifs: boolean;
+  /** Annonces actives (en attente ou publiées) permises sans abonnement. */
+  quotaAnnoncesGratuites: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -23,7 +26,9 @@ export const getConfigApi = async (): Promise<ConfigMonetisation> => {
   return res.data.data;
 };
 
-export const updateConfigApi = async (data: Pick<ConfigMonetisation, "miseEnAvantActive">): Promise<ConfigMonetisation> => {
+export const updateConfigApi = async (
+  data: Pick<ConfigMonetisation, "miseEnAvantActive" | "abonnementsActifs" | "quotaAnnoncesGratuites">,
+): Promise<ConfigMonetisation> => {
   const res = await api.put("/admin/config", data);
   return res.data.data;
 };

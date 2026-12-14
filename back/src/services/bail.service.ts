@@ -4,7 +4,8 @@ import * as BailRepo from "../repositories/bail.repository.js";
 import { prisma } from "../config/database.js";
 import type { EcheancierLoyerCreateManyInput } from "../generated/prisma/models/EcheancierLoyer.js";
 import { genererQuittanceInterne } from "./quittance.service.js";
-import type { StatutBail, StatutPaiement } from "../generated/prisma/enums.js";
+import type { StatutBail, StatutPaiement, UsageBien } from "../generated/prisma/enums.js";
+import { usageAvecBail } from "../types/usage.types.js";
 
 /**
  * Un bail en préavis ou en renouvellement court toujours : le locataire garde l'accès à son
@@ -189,11 +190,21 @@ const getStatutId = async (slug: string): Promise<string> => {
   return statut.id;
 };
 
+/** Un bail, ses loyers et ses quittances n'existent que pour un bien loué pour habitation. */
+export const assertBienAvecBail = (usage: UsageBien | null) => {
+  if (!usageAvecBail(usage)) {
+    throw new AppError(
+      "Un bail ne peut être créé que pour un bien proposé en location pour habitation.",
+      StatusCodes.BAD_REQUEST
+    );
+  }
+};
+
 /** Vérifie que le bien appartient au propriétaire */
 const assertBienOwner = async (bienId: string, proprietaireId: string) => {
   const bien = await prisma.bien.findUnique({
     where: { id: bienId },
-    select: { proprietaireId: true, typeTransaction: { select: { slug: true } } },
+    select: { proprietaireId: true, usage: true },
   });
   if (!bien) throw new AppError("Bien introuvable", StatusCodes.NOT_FOUND);
   if (bien.proprietaireId !== proprietaireId)
@@ -238,6 +249,7 @@ export const creerBail = async (
   }
 ) => {
   const bien = await assertBienOwner(bienId, proprietaireId);
+  assertBienAvecBail(bien.usage);
 
   // Vérifier qu'il n'y a pas déjà un bail ACTIF sur ce bien
   const existingBail = await BailRepo.findActifByBien(bienId);
@@ -671,7 +683,7 @@ export const prolongerBail = async (
       data: { dateFinBail, statut: "ACTIF", renouvellement: true, initiePar: null },
       include: {
         locataire: { select: { id: true, nom: true, prenom: true, telephone: true, email: true, statut: true, nbOccupants: true, presenceEnfants: true } },
-        bien: { select: { id: true, titre: true, ville: true, quartier: true, prix: true, caution: true, frequencePaiement: true, typeTransaction: { select: { slug: true } } } },
+        bien: { select: { id: true, titre: true, ville: true, quartier: true, prix: true, caution: true, frequencePaiement: true, usage: true } },
       },
     });
   }
@@ -1845,8 +1857,7 @@ export const getBiensAvecBailActif = async (proprietaireId: string) => {
     include: {
       bien: {
         select: {
-          id: true, titre: true, adresse: true, ville: true, pays: true,
-          typeTransaction: { select: { slug: true, nom: true } },
+          id: true, titre: true, adresse: true, ville: true, pays: true, usage: true,
         },
       },
       locataire: {
@@ -1894,8 +1905,7 @@ export const getBiensEnRetard = async (proprietaireId: string) => {
     include: {
       bien: {
         select: {
-          id: true, titre: true, adresse: true, ville: true, pays: true,
-          typeTransaction: { select: { slug: true, nom: true } },
+          id: true, titre: true, adresse: true, ville: true, pays: true, usage: true,
         },
       },
       locataire: {

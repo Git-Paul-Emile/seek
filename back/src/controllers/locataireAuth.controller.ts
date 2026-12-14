@@ -637,7 +637,7 @@ export const getHistoriqueLogement = async (req: Request, res: Response): Promis
           pays: true,
           photos: true,
           typeLogement: { select: { nom: true } },
-          typeTransaction: { select: { nom: true, slug: true } },
+          usage: true,
         },
       },
       echeancier: {

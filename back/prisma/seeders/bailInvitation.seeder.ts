@@ -27,7 +27,7 @@ export class BailInvitationSeeder implements Seeder {
 
     const proprietaires = await prisma.proprietaire.findMany({
       include: {
-        biens: { where: { typeTransaction: { slug: 'location' } } },
+        biens: { where: { usage: 'HABITATION' } },
         locataire: { where: { statut: { in: [StatutLocataire.ACTIF, StatutLocataire.INVITE] } } },
       },
     });
@@ -56,7 +56,7 @@ export class BailInvitationSeeder implements Seeder {
           montantLoyer: bien.prix ? Math.round(bien.prix) : randomInt(50, 300) * 1000,
           montantCaution: bien.caution ?? undefined,
           jourLimitePaiement: randomInt(1, 10),
-          frequencePaiement: 'Mensuel',
+          frequencePaiement: 'mensuel',
           statut,
           expiresAt: statut === StatutBailInvitation.EXPIREE ? pastDate(5) : futureDate(14),
         },

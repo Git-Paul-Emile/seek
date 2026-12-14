@@ -116,6 +116,8 @@ export function useAdminNavigation() {
             { to: "/admin/premium/formules", label: "Formules premium" },
             { to: "/admin/premium/historique", label: "Mises en avant" },
             { to: "/admin/monetisation/config", label: "Monétisation" },
+            { to: "/admin/monetisation/plans", label: "Plans d'abonnement" },
+            { to: "/admin/monetisation/abonnements", label: "Abonnements" },
           ],
         },
       ],
@@ -140,7 +142,6 @@ export function useAdminNavigation() {
           icon: Layers,
           enfants: [
             { to: "/admin/biens/categories", label: "Types de logement" },
-            { to: "/admin/biens/transactions", label: "Types de transaction" },
             { to: "/admin/biens/statuts", label: "Statuts des biens" },
             { to: "/admin/biens/meuble-equipement", label: "Meubles et équipements" },
             { to: "/admin/champs/categories", label: "Catégories de champs" },

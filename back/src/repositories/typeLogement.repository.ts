@@ -1,4 +1,5 @@
 import { prisma } from "../config/database.js";
+import type { UsageBien } from "../generated/prisma/enums.js";
 
 interface TypeLogementType {
   id: string;
@@ -7,6 +8,7 @@ interface TypeLogementType {
   image: string | null;
   actif: boolean;
   ordre: number;
+  usages: UsageBien[];
   createdAt: Date;
   updatedAt: Date;
 }
@@ -49,12 +51,13 @@ export const create = (data: {
   slug: string;
   image?: string;
   ordre?: number;
+  usages?: UsageBien[];
 }): Promise<TypeLogementType> =>
   prisma.typeLogement.create({ data });
 
 export const update = (
   id: string,
-  data: Partial<{ nom: string; slug: string; image: string; actif: boolean; ordre: number }>
+  data: Partial<{ nom: string; slug: string; image: string; actif: boolean; ordre: number; usages: UsageBien[] }>
 ): Promise<TypeLogementType> =>
   prisma.typeLogement.update({ where: { id }, data });
 

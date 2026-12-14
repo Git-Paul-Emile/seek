@@ -7,7 +7,7 @@ import type { Prisma } from "../generated/prisma/client.js";
  */
 
 export type StatutPaiement = "EN_ATTENTE" | "CONFIRME" | "ECHEC" | "ANNULE" | "REMBOURSE";
-export type TypePaiementEnLigne = "PAIEMENT_LOYER" | "PAIEMENT_PREMIUM" | "PAIEMENT_PROMOTION" | "MISE_EN_AVANT";
+export type TypePaiementEnLigne = "PAIEMENT_LOYER" | "PAIEMENT_PREMIUM" | "PAIEMENT_PROMOTION" | "MISE_EN_AVANT" | "ABONNEMENT";
 type Metadata = Record<string, unknown>;
 
 export interface TransactionPaiement {
@@ -96,6 +96,17 @@ export interface ActivationMiseEnAvant {
   reference: string;
 }
 
+export interface ActivationAbonnement {
+  proprietaireId: string;
+  transactionId: string;
+  planId: string;
+  planNom: string;
+  quotaAnnonces: number;
+  prix: number;
+  dateDebut: Date;
+  dateFin: Date;
+}
+
 export interface ConfirmationPaiement {
   id: string;
   statutsAcceptes: StatutPaiement[];
@@ -119,6 +130,9 @@ export interface PaiementTransactionScope {
   trouverBienPourMiseEnAvant(bienId: string, proprietaireId: string): Promise<BienMiseEnAvant | null>;
   compterMisesEnAvantActives(params: { exclureBienId: string; date: Date }): Promise<number>;
   activerMiseEnAvant(activation: ActivationMiseEnAvant): Promise<void>;
+  /** Fin du dernier abonnement de ce plan encore en cours à cette date, pour prolonger plutôt que superposer. */
+  finAbonnementEnCours(params: { proprietaireId: string; planId: string; date: Date }): Promise<Date | null>;
+  activerAbonnement(activation: ActivationAbonnement): Promise<void>;
   signalerAnomalie(id: string, anomalie: AnomaliePaiement): Promise<void>;
 }
 
@@ -260,6 +274,19 @@ const creerScope = (tx: Prisma.TransactionClient): PaiementTransactionScope => (
         dateFinPromotion: activation.dateFin,
       },
     });
+  },
+
+  async finAbonnementEnCours({ proprietaireId, planId, date }) {
+    const dernier = await tx.abonnementProprietaire.findFirst({
+      where: { proprietaireId, planId, dateFin: { gt: date } },
+      orderBy: { dateFin: "desc" },
+      select: { dateFin: true },
+    });
+    return dernier?.dateFin ?? null;
+  },
+
+  async activerAbonnement(activation) {
+    await tx.abonnementProprietaire.create({ data: activation });
   },
 
   async signalerAnomalie(id, anomalie) {

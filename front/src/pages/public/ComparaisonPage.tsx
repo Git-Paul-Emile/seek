@@ -20,6 +20,7 @@ import { useComparison } from "@/context/ComparisonContext";
 import { formatDateLongue } from "@/lib/dates";
 import { formatFcfa, formatMontant, libelleFrequence } from "@/lib/fcfa";
 import { cn } from "@/lib/utils";
+import { LIBELLE_USAGE } from "@/lib/usage";
 
 const MAX_BIENS = 3;
 const MIN_BIENS = 2;
@@ -48,7 +49,7 @@ function Cellule({ ligne, valeur }: { ligne: LigneComparaison; valeur: Valeur })
 
 function EnTeteBien({ bien }: { bien: Bien }) {
   const [descriptionOuverte, setDescriptionOuverte] = useState(false);
-  const transaction = bien.typeTransaction?.nom ?? "Annonce";
+  const transaction = bien.usage ? LIBELLE_USAGE[bien.usage] : "Annonce";
   const localisation = [bien.quartier, bien.ville, bien.region].filter(Boolean).join(", ");
 
   const frequence = libelleFrequence(bien.frequencePaiement);

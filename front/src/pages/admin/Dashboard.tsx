@@ -30,6 +30,7 @@ import { useAdminStats } from "@/hooks/useStats";
 import { useAdminNotifications } from "@/hooks/useNotificationInApp";
 import { formatIlYA } from "@/lib/dates";
 import type { StatutAnnonce } from "@/api/bien";
+import { LIBELLE_USAGE } from "@/lib/usage";
 
 interface Barre {
   libelle: string;
@@ -413,9 +414,9 @@ export default function AdminDashboard() {
           vide="Aucune annonce publiée."
         />
         <BarresHorizontales
-          titre="Publiées par type de transaction"
+          titre="Publiées par usage"
           icone={CreditCard}
-          barres={stats.annoncesByTypeTransaction.map(({ nom, count }) => ({ libelle: nom, valeur: count }))}
+          barres={stats.annoncesByUsage.map(({ usage, count }) => ({ libelle: LIBELLE_USAGE[usage], valeur: count }))}
           vide="Aucune annonce publiée."
         />
         <BarresHorizontales

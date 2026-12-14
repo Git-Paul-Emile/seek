@@ -15,10 +15,14 @@ export const STATUT_ANNONCE: Record<StatutAnnonce, { tone: StatusTone; label: st
 const STATUT_BIEN_TRAVAUX = "en-maintenance";
 
 /** « Occupé », « Libre · publiée », « En travaux ». */
-export const libelleOccupation = (bien: Pick<Bien, "hasBailActif" | "statutBien" | "statutAnnonce">): string => {
+export const libelleOccupation = (bien: Pick<Bien, "hasBailActif" | "statutBien" | "statutAnnonce" | "usage">): string => {
   if (bien.hasBailActif) return "Occupé";
   if (bien.statutBien?.slug === STATUT_BIEN_TRAVAUX) return "En travaux";
-  return `Libre · ${STATUT_ANNONCE[bien.statutAnnonce]?.court ?? ""}`.trim();
+  const statut = STATUT_ANNONCE[bien.statutAnnonce]?.court ?? "";
+  // « Libre » ne parle que d'un logement à louer ; une vente ou une salle n'a pas d'occupant.
+  if (bien.usage === "VENTE") return `À vendre · ${statut}`.trim();
+  if (bien.usage === "EVENEMENTIEL") return `Événementiel · ${statut}`.trim();
+  return `Libre · ${statut}`.trim();
 };
 
 /** Badge du loyer du mois en cours. Sans échéance ce mois-ci : « Aucun loyer ». */

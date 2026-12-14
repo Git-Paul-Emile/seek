@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   ArrowUpRight,
   ChevronRight,
+  BadgeCheck,
   IdCard,
   LogOut,
   Menu,
@@ -62,6 +63,7 @@ function PlusSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const liens: LienPlus[] = [
     { to: "/owner/loyers-retard", label: "Loyers en retard", icon: TriangleAlert },
     { to: "/owner/verification", label: "Vérification d'identité", icon: IdCard },
+    { to: "/owner/abonnement", label: "Mon abonnement", icon: BadgeCheck },
     { to: "/owner/profile", label: "Mon profil", icon: UserRound },
     { to: "/proprietaires", label: "Voir le site", icon: ArrowUpRight },
   ];

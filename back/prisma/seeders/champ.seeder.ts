@@ -63,7 +63,7 @@ const CATEGORIES: readonly { nom: string; ordre: number; champs: ChampData[] }[]
     nom: 'Espace événementiel',
     ordre: 3,
     champs: [
-      { nom: 'Capacité', type: TypeChamp.NOMBRE, unite: 'personnes', typeLogements: ['espace-evenementiel'], obligatoire: true },
+      // La capacité d'accueil est une colonne du bien (capaciteAccueil), saisie à part dans le formulaire.
       {
         nom: "Type d'événements adaptés",
         type: TypeChamp.SELECT,

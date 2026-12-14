@@ -1,4 +1,5 @@
 import axios from "axios";
+import type { UsageBien } from "@/lib/usage";
 
 const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
 
@@ -49,7 +50,7 @@ export interface Bail {
     prix?: number | null;
     caution?: number | null;
     frequencePaiement?: string | null;
-    typeTransaction?: { slug: string } | null;
+    usage?: UsageBien | null;
   };
 }
 
@@ -353,7 +354,7 @@ export interface BienEnRetard {
     adresse: string | null;
     ville: string | null;
     pays: string | null;
-    typeTransaction: { slug: string; nom: string } | null;
+    usage: UsageBien | null;
   };
   locataire: {
     id: string;

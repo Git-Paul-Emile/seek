@@ -9,6 +9,7 @@ import {
   retourBrouillon,
   annulerAnnonce,
   fetchStatsFavorisBien,
+  fetchStatsVuesBien,
   fetchDraft,
   saveDraft,
   type SaveDraftPayload,
@@ -99,6 +100,14 @@ export const useAnnulerAnnonce = () => {
     onSuccess: () => qc.invalidateQueries({ queryKey: [QK] }),
   });
 };
+
+export const useStatsVuesBien = (bienId: string | undefined, enabled = true) =>
+  useQuery({
+    queryKey: ["stats-vues-bien", bienId],
+    queryFn: () => fetchStatsVuesBien(bienId!),
+    enabled: enabled && !!bienId,
+    staleTime: 60 * 1000,
+  });
 
 export const useStatsFavorisBien = (bienId: string | undefined) =>
   useQuery({

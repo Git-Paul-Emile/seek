@@ -20,7 +20,7 @@ const BIEN_SELECT = {
   dateDerniereModificationPrix: true,
   estMisEnAvant: true,
   typeLogement: { select: { nom: true } },
-  typeTransaction: { select: { nom: true, slug: true } },
+  usage: true,
   statutBien: { select: { nom: true, slug: true } },
   proprietaire: {
     select: {

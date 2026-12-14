@@ -1,4 +1,5 @@
 import type {
+  ActivationAbonnement,
   ActivationMiseEnAvant,
   AnomaliePaiement,
   BienMiseEnAvant,
@@ -23,6 +24,7 @@ export class FakePaiementRepository implements PaiementRepository {
   readonly messagesProprietaire: MessageInterneProprietaire[] = [];
   readonly messagesLocataire: MessageInterneLocataire[] = [];
   readonly activations: ActivationMiseEnAvant[] = [];
+  readonly abonnements: ActivationAbonnement[] = [];
   readonly verrous: Array<string | undefined> = [];
   /** Équivalent de la colonne transactionId : référence du paiement chez le fournisseur. */
   readonly referencesFournisseur = new Map<string, string>();
@@ -203,6 +205,18 @@ export class FakePaiementRepository implements PaiementRepository {
         this.activations.push(activation);
         const bien = this.biens.get(activation.bienId);
         if (bien) this.biens.set(bien.id, { ...bien, estMisEnAvant: true, dateFinPromotion: activation.dateFin });
+      },
+      finAbonnementEnCours: async ({ proprietaireId, planId, date }) => {
+        const fins = this.abonnements
+          .filter((a) => a.proprietaireId === proprietaireId && a.planId === planId && a.dateFin > date)
+          .map((a) => a.dateFin.getTime());
+        return fins.length > 0 ? new Date(Math.max(...fins)) : null;
+      },
+      activerAbonnement: async (activation) => {
+        if (this.abonnements.some((a) => a.transactionId === activation.transactionId)) {
+          throw new Error("Abonnement déjà activé pour cette transaction");
+        }
+        this.abonnements.push(activation);
       },
       signalerAnomalie: async (id, anomalie) => {
         const actuelle = this.transactions.get(id);

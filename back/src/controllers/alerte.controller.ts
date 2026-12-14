@@ -1,5 +1,7 @@
 import type { Response, Request } from "express";
 import { PrismaClient } from "../generated/prisma/client.js";
+import type { UsageBien } from "../generated/prisma/enums.js";
+import { USAGES_BIEN } from "../types/usage.types.js";
 
 const prisma = new PrismaClient();
 
@@ -10,7 +12,7 @@ const ALERTE_SAFE_SELECT = {
   ville: true,
   quartier: true,
   typeLogement: true,
-  typeTransaction: true,
+  usage: true,
   prixMin: true,
   prixMax: true,
   canalPrefere: true,
@@ -18,6 +20,13 @@ const ALERTE_SAFE_SELECT = {
   createdAt: true,
   updatedAt: true,
 } as const;
+
+/** Usage demandé par une alerte : absent, ou l'une des trois valeurs (insensible à la casse). null si invalide. */
+const lireUsageAlerte = (valeur: unknown): { usage: UsageBien | null } | null => {
+  if (valeur === undefined || valeur === null || valeur === "") return { usage: null };
+  const usage = typeof valeur === "string" ? USAGES_BIEN.find((u) => u === valeur.toUpperCase()) : undefined;
+  return usage ? { usage } : null;
+};
 
 const getSingleParam = (param: string | string[] | undefined): string | null => {
   if (typeof param === "string" && param.trim()) return param;
@@ -48,13 +57,18 @@ export const creerAlerte = async (req: Request, res: Response) => {
     const {
       telephone,
       typeLogement,
-      typeTransaction,
       ville,
       quartier,
       prixMin,
       prixMax,
       canalPrefere,
     } = req.body;
+
+    const usageLu = lireUsageAlerte(req.body.usage);
+    if (!usageLu) {
+      return res.status(400).json({ success: false, message: "Usage du bien invalide" });
+    }
+    const { usage } = usageLu;
 
     if (!telephone) {
       return res.status(400).json({
@@ -94,7 +108,7 @@ export const creerAlerte = async (req: Request, res: Response) => {
         select: ALERTE_SAFE_SELECT,
         data: {
           typeLogement,
-          typeTransaction,
+          usage,
           ville,
           quartier,
           prixMin: prixMin ? Number(prixMin) : undefined,
@@ -108,7 +122,7 @@ export const creerAlerte = async (req: Request, res: Response) => {
         data: {
           telephone: telephoneClean,
           typeLogement,
-          typeTransaction,
+          usage,
           ville,
           quartier,
           prixMin: prixMin ? Number(prixMin) : undefined,
@@ -232,8 +246,13 @@ export const getMesAlertes = async (req: Request, res: Response) => {
 export const creerAlerteCompte = async (req: Request, res: Response) => {
   try {
     const comptePublicId = req.comptePublic!.id;
-    const { typeLogement, typeTransaction, ville, quartier, prixMin, prixMax, canalPrefere } =
+    const { typeLogement, ville, quartier, prixMin, prixMax, canalPrefere } =
       req.body;
+
+    const usageLu = lireUsageAlerte(req.body.usage);
+    if (!usageLu) {
+      return res.status(400).json({ success: false, message: "Usage du bien invalide" });
+    }
 
     if (prixMin && prixMax) {
       const minVal = Number(prixMin);
@@ -258,7 +277,7 @@ export const creerAlerteCompte = async (req: Request, res: Response) => {
       comptePublicId,
       telephone,
       typeLogement: typeLogement || null,
-      typeTransaction: typeTransaction || null,
+      usage: usageLu.usage,
       ville: ville || null,
       quartier: quartier || null,
       prixMin: prixMin ? Number(prixMin) : null,

@@ -86,19 +86,8 @@ model TypeLogement {
   champs    TypeLogementChamp[]
   equipements TypeLogementEquipement[]
   meubles     TypeLogementMeuble[]
-
-  @@index([slug])
-}
-
-model TypeTransaction {
-  id        String   @id @default(uuid())
-  nom       String   @unique
-  slug      String   @unique
-  actif     Boolean  @default(true)
-  ordre     Int      @default(0)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  biens     Bien[]
+  /// Usages proposés pour ce type de bien (réglés par l'admin).
+  usages      UsageBien[]         @default([HABITATION, VENTE])
 
   @@index([slug])
 }
@@ -213,7 +202,13 @@ model Bien {
   titre                        String?
   description                  String?
   typeLogementId               String?
-  typeTransactionId            String?
+  /// Ce que le propriétaire fait du bien : chaque usage a son propre parcours de gestion.
+  usage                        UsageBien?
+  /// Nombre de personnes accueillies (espace événementiel).
+  capaciteAccueil              Int?
+  /// Espace événementiel : état affiché aux visiteurs. Vide pour les autres usages.
+  /// Réservée ou en maintenance : disponibleLe porte le jour où la salle redevient disponible.
+  disponibiliteSalle           DisponibiliteSalle?
   statutBienId                 String?
   proprietaireId               String
   pays                         String?
@@ -274,7 +269,6 @@ model Bien {
   quartierRel                  Quartier?          @relation(fields: [quartierId], references: [id])
   statutBien                   StatutBien?        @relation(fields: [statutBienId], references: [id])
   typeLogement                 TypeLogement?      @relation(fields: [typeLogementId], references: [id])
-  typeTransaction              TypeTransaction?   @relation(fields: [typeTransactionId], references: [id])
   equipements                  BienEquipement[]
   meubles                      BienMeuble[]
   champsValeurs                BienChampValeur[]
@@ -285,10 +279,10 @@ model Bien {
   signalements                 Signalement[]
   transactions                 Transaction[]
   vues                         VueBien[]
+  tarifsSalle                  TarifSalle[]
 
   @@index([proprietaireId])
   @@index([typeLogementId])
-  @@index([typeTransactionId])
   @@index([statutBienId])
   @@index([statutAnnonce])
   @@index([actif])
@@ -297,7 +291,7 @@ model Bien {
   @@index([statutAnnonce, createdAt])
   @@index([statutAnnonce, ville])
   @@index([statutAnnonce, typeLogementId])
-  @@index([statutAnnonce, typeTransactionId])
+  @@index([statutAnnonce, usage])
   @@index([statutAnnonce, prix])
   @@index([ville, quartier])
   @@index([latitude, longitude])
@@ -710,6 +704,7 @@ model Proprietaire {
   refreshTokens         ProprietaireRefreshToken[]
   transactions          Transaction[]
   verification          VerificationDocuments?
+  abonnements           AbonnementProprietaire[]
 }
 
 model MessageInterne {
@@ -799,7 +794,7 @@ model Alerte {
   ville           String?
   quartier        String?
   typeLogement    String?
-  typeTransaction String?
+  usage           UsageBien?
   prixMin         Int?
   prixMax         Int?
   canalPrefere    String        @default("SMS")
@@ -911,6 +906,10 @@ model PromotionHistory {
 model ConfigMonetisation {
   id                String   @id @default("config")
   miseEnAvantActive Boolean  @default(false)
+  /// Coupé, aucun quota ne s'applique et aucun abonnement ne peut être acheté.
+  abonnementsActifs Boolean  @default(false)
+  /// Annonces actives (en attente ou publiées) permises sans abonnement.
+  quotaAnnoncesGratuites Int @default(3)
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 }
@@ -975,6 +974,13 @@ model Signalement {
   @@index([comptePublicId])
   @@index([statut])
   @@index([telephone])
+}
+
+/// Usage d'un bien : location pour habitation, location d'un espace événementiel ou vente.
+enum UsageBien {
+  HABITATION
+  EVENEMENTIEL
+  VENTE
 }
 
 enum StatutAnnonce {
@@ -1084,6 +1090,7 @@ enum TypePaiement {
   REMBOURSEMENT
   RESTITUTION_CAUTION
   MISE_EN_AVANT
+  ABONNEMENT
 }
 
 enum StatutTransaction {
@@ -1189,4 +1196,74 @@ model BienChampValeur {
 
   @@unique([bienId, champId])
   @@index([bienId])
+}
+
+// ─── Espaces événementiels ────────────────────────────────────────────────────
+
+/// FORFAIT : la plage horaire entière (soirée, journée). HEURE : un nombre d'heures dans la plage.
+enum ModeTarifSalle {
+  FORFAIT
+  HEURE
+}
+
+/// Disponibilité d'un espace événementiel, tenue par le propriétaire. Seek n'enregistre aucune réservation :
+/// le visiteur contacte le propriétaire. RESERVEE et EN_MAINTENANCE portent une date de retour (Bien.disponibleLe).
+enum DisponibiliteSalle {
+  DISPONIBLE
+  RESERVEE
+  EN_MAINTENANCE
+}
+
+/// Tarif défini par le propriétaire. Les heures sont en minutes depuis minuit, heure locale de la plateforme ;
+/// une fin inférieure au début signifie que la plage se termine le lendemain (18 h à 2 h).
+model TarifSalle {
+  id             String             @id @default(uuid())
+  bienId         String
+  libelle        String
+  mode           ModeTarifSalle
+  montant        Int
+  heureDebut     Int
+  heureFin       Int
+  dureeMinHeures Int?
+  ordre          Int                @default(0)
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+  bien           Bien               @relation(fields: [bienId], references: [id], onDelete: Cascade)
+
+  @@index([bienId])
+}
+
+// ─── Abonnements propriétaires ────────────────────────────────────────────────
+
+/// Plan proposé aux propriétaires, géré par l'admin : chaque plan relève le nombre d'annonces actives.
+model PlanAbonnement {
+  id            String                   @id @default(uuid())
+  nom           String                   @unique
+  description   String?
+  prix          Int
+  dureeJours    Int
+  quotaAnnonces Int
+  actif         Boolean                  @default(true)
+  ordre         Int                      @default(0)
+  createdAt     DateTime                 @default(now())
+  updatedAt     DateTime                 @updatedAt
+  abonnements   AbonnementProprietaire[]
+}
+
+/// Abonnement payé. Le nom, le quota et le prix sont figés au moment du paiement.
+model AbonnementProprietaire {
+  id             String          @id @default(uuid())
+  proprietaireId String
+  planId         String?
+  planNom        String
+  quotaAnnonces  Int
+  prix           Int
+  dateDebut      DateTime
+  dateFin        DateTime
+  transactionId  String          @unique
+  createdAt      DateTime        @default(now())
+  proprietaire   Proprietaire    @relation(fields: [proprietaireId], references: [id], onDelete: Cascade)
+  plan           PlanAbonnement? @relation(fields: [planId], references: [id], onDelete: SetNull)
+
+  @@index([proprietaireId, dateFin])
 }

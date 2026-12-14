@@ -1,4 +1,5 @@
 import { prisma } from "../config/database.js";
+import type { UsageBien } from "../generated/prisma/enums.js";
 
 export interface SiteStats {
   annoncesActives: number;
@@ -22,12 +23,19 @@ export const getSiteStats = async (): Promise<SiteStats> => {
 
 // ─── Stats Revenus ────────────────────────────────────────────────────────────
 
+/**
+ * Les revenus de SEEK sont les mises en avant et les abonnements. Les loyers appartiennent aux
+ * propriétaires : ils sont suivis à part (loyers*) et n'entrent jamais dans totalRevenus.
+ */
 export interface RevenusStats {
   totalRevenus: number;
-  revenusMois: number;
-  revenus12Mois: { mois: string; montant: number }[];
   revenusPremium: number;
   revenus12MoisPremium: { mois: string; montant: number }[];
+  revenusAbonnements: number;
+  revenus12MoisAbonnements: { mois: string; montant: number }[];
+  loyersEncaisses: number;
+  loyersMois: number;
+  loyers12Mois: { mois: string; montant: number }[];
   topProprietairesLoyer: { id: string; nom: string; prenom: string; telephone: string; montant: number }[];
 }
 
@@ -36,10 +44,11 @@ export const getRevenusStats = async (): Promise<RevenusStats> => {
   const debutMois = new Date(now.getFullYear(), now.getMonth(), 1);
   const debut12Mois = new Date(now.getFullYear(), now.getMonth() - 11, 1);
 
-  const [totalLoyer, loyerMois, totalPremium, loyerParMois, premiumParMois] = await Promise.all([
+  const [totalLoyer, loyerMois, totalPremium, totalAbonnements, loyerParMois, premiumParMois, abonnementsParMois] = await Promise.all([
     prisma.echeancierLoyer.aggregate({ where: { statut: { in: ["PAYE"] } }, _sum: { montant: true } }),
     prisma.echeancierLoyer.aggregate({ where: { statut: { in: ["PAYE"] }, datePaiement: { gte: debutMois } }, _sum: { montant: true } }),
     prisma.transaction.aggregate({ where: { type: "PAIEMENT_PREMIUM", statut: "CONFIRME" }, _sum: { montant: true } }),
+    prisma.transaction.aggregate({ where: { type: "ABONNEMENT", statut: "CONFIRME" }, _sum: { montant: true } }),
     prisma.$queryRaw<{ mois: Date; montant: number }[]>`
       SELECT DATE_TRUNC('month', "datePaiement") as mois, COALESCE(SUM("montant"), 0)::float as montant
       FROM "EcheancierLoyer"
@@ -54,19 +63,29 @@ export const getRevenusStats = async (): Promise<RevenusStats> => {
       GROUP BY DATE_TRUNC('month', "dateConfirmation")
       ORDER BY mois ASC
     `,
+    prisma.$queryRaw<{ mois: Date; montant: number }[]>`
+      SELECT DATE_TRUNC('month', "dateConfirmation") as mois, COALESCE(SUM("montant"), 0)::float as montant
+      FROM "Transaction"
+      WHERE "type" = 'ABONNEMENT' AND "statut" = 'CONFIRME' AND "dateConfirmation" >= ${debut12Mois}
+      GROUP BY DATE_TRUNC('month', "dateConfirmation")
+      ORDER BY mois ASC
+    `,
   ]);
 
   // Construire les 12 mois avec les résultats indexés par mois
   const loyerMap = new Map(loyerParMois.map(r => [r.mois.toISOString().slice(0, 7), r.montant]));
   const premiumMap = new Map(premiumParMois.map(r => [r.mois.toISOString().slice(0, 7), r.montant]));
+  const abonnementsMap = new Map(abonnementsParMois.map(r => [r.mois.toISOString().slice(0, 7), r.montant]));
 
-  const revenus12Mois: { mois: string; montant: number }[] = [];
+  const loyers12Mois: { mois: string; montant: number }[] = [];
   const revenus12MoisPremium: { mois: string; montant: number }[] = [];
+  const revenus12MoisAbonnements: { mois: string; montant: number }[] = [];
   for (let i = 11; i >= 0; i--) {
     const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
     const label = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-    revenus12Mois.push({ mois: label, montant: loyerMap.get(label) ?? 0 });
+    loyers12Mois.push({ mois: label, montant: loyerMap.get(label) ?? 0 });
     revenus12MoisPremium.push({ mois: label, montant: premiumMap.get(label) ?? 0 });
+    revenus12MoisAbonnements.push({ mois: label, montant: abonnementsMap.get(label) ?? 0 });
   }
 
   const topLoc = await prisma.echeancierLoyer.groupBy({
@@ -81,11 +100,14 @@ export const getRevenusStats = async (): Promise<RevenusStats> => {
   const propsMap = new Map(props.map((p) => [p.id, p]));
 
   return {
-    totalRevenus: (totalLoyer._sum.montant ?? 0) + (totalPremium._sum.montant ?? 0),
-    revenusMois: loyerMois._sum.montant ?? 0,
-    revenus12Mois,
+    totalRevenus: (totalPremium._sum.montant ?? 0) + (totalAbonnements._sum.montant ?? 0),
     revenusPremium: totalPremium._sum.montant ?? 0,
     revenus12MoisPremium,
+    revenusAbonnements: totalAbonnements._sum.montant ?? 0,
+    revenus12MoisAbonnements,
+    loyersEncaisses: totalLoyer._sum.montant ?? 0,
+    loyersMois: loyerMois._sum.montant ?? 0,
+    loyers12Mois,
     topProprietairesLoyer: topLoc.map((r) => {
       const prop = propsMap.get(r.proprietaireId);
       return {
@@ -104,7 +126,7 @@ export const getRevenusStats = async (): Promise<RevenusStats> => {
 export interface AdminStats {
   annoncesByStatut: { statut: string; count: number }[];
   annoncesByTypeLogement: { nom: string; count: number }[];
-  annoncesByTypeTransaction: { nom: string; count: number }[];
+  annoncesByUsage: { usage: UsageBien; count: number }[];
   topVilles: { ville: string; count: number }[];
   totalProprietaires: number;
   totalBiens: number;
@@ -304,7 +326,7 @@ export const getAdminStats = async (): Promise<AdminStats> => {
   const [
     countsByStatut,
     countsByTypeLogement,
-    countsByTypeTransaction,
+    countsByUsage,
     villeGroups,
     totalProprietaires,
     totalBiens,
@@ -333,22 +355,17 @@ export const getAdminStats = async (): Promise<AdminStats> => {
         .map((r) => ({ nom: map.get(r.typeLogementId!) ?? "Inconnu", count: r._count }))
         .sort((a, b) => b.count - a.count);
     }),
-    // Counts par type de transaction (publiés uniquement)
+    // Counts par usage (publiés uniquement)
     prisma.bien.groupBy({
-      by: ["typeTransactionId"],
-      where: { statutAnnonce: "PUBLIE", typeTransactionId: { not: null } },
+      by: ["usage"],
+      where: { statutAnnonce: "PUBLIE", usage: { not: null } },
       _count: true,
-    }).then(async (rows) => {
-      const ids = rows.map((r) => r.typeTransactionId!);
-      const types = await prisma.typeTransaction.findMany({
-        where: { id: { in: ids } },
-        select: { id: true, nom: true },
-      });
-      const map = new Map(types.map((t) => [t.id, t.nom]));
-      return rows
-        .map((r) => ({ nom: map.get(r.typeTransactionId!) ?? "Inconnu", count: r._count }))
-        .sort((a, b) => b.count - a.count);
-    }),
+    }).then((rows) =>
+      rows
+        .filter((r): r is typeof r & { usage: UsageBien } => r.usage !== null)
+        .map((r) => ({ usage: r.usage, count: r._count }))
+        .sort((a, b) => b.count - a.count)
+    ),
     // Top 8 villes (publiés)
     prisma.bien.groupBy({
       by: ["ville"],
@@ -381,7 +398,7 @@ export const getAdminStats = async (): Promise<AdminStats> => {
   return {
     annoncesByStatut: countsByStatut,
     annoncesByTypeLogement: countsByTypeLogement,
-    annoncesByTypeTransaction: countsByTypeTransaction,
+    annoncesByUsage: countsByUsage,
     topVilles: villeGroups,
     totalProprietaires,
     totalBiens,

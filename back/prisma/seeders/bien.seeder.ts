@@ -1,9 +1,12 @@
 import type { PrismaClient } from '../../src/generated/prisma/client.js';
 import { StatutAnnonce, TypeChamp } from '../../src/generated/prisma/enums.js';
 import type { Seeder } from './seeder.interface.js';
-import { faker, pick, pickMany, randomInt, randomBool, pastDate, futureDate } from './utils/random.js';
+import { faker, pick, pickMany, randomInt, randomBool, pastDate, futureDate, jourFutur } from './utils/random.js';
 
 const TARGET_COUNT = 10;
+
+/** Les usages tournent pour que chaque parcours (bail, salle, vente) ait des biens à tester. */
+const USAGES = ['HABITATION', 'EVENEMENTIEL', 'VENTE'] as const;
 
 const STATUTS_PONDERES: readonly StatutAnnonce[] = [
   ...Array(6).fill(StatutAnnonce.PUBLIE),
@@ -47,7 +50,7 @@ export class BienSeeder implements Seeder {
       return;
     }
 
-    const [proprietaires, quartiers, typeLogements, typeTransactions, statutBiens, equipements, meubles, typeLogementChamps] =
+    const [proprietaires, quartiers, typeLogements, statutBiens, equipements, meubles, typeLogementChamps] =
       await Promise.all([
         prisma.proprietaire.findMany(),
         prisma.quartier.findMany({
@@ -55,7 +58,6 @@ export class BienSeeder implements Seeder {
           include: { ville: { include: { pays: true, region: true } } },
         }),
         prisma.typeLogement.findMany(),
-        prisma.typeTransaction.findMany(),
         prisma.statutBien.findMany(),
         prisma.equipement.findMany(),
         prisma.meuble.findMany(),
@@ -66,17 +68,18 @@ export class BienSeeder implements Seeder {
       throw new Error('BienSeeder : propriétaires ou quartiers introuvables — exécutez les seeders précédents.');
     }
 
-    const locationTx = typeTransactions.find((t) => t.slug === 'location');
-    const venteTx = typeTransactions.find((t) => t.slug === 'vente');
-
     for (let i = existing; i < TARGET_COUNT; i++) {
-      const proprietaire = pick(proprietaires);
+      // Répartis à tour de rôle : chaque propriétaire reste dans le quota d'annonces gratuites.
+      const proprietaire = proprietaires[i % proprietaires.length]!;
       const quartier = pick(quartiers);
-      const typeLogement = pick(typeLogements);
-      const typeTransaction = pick(typeTransactions);
+      const usageVise = USAGES[i % USAGES.length];
+      const typesCompatibles = typeLogements.filter((t) => t.usages.includes(usageVise));
+      const typeLogement = pick(typesCompatibles.length > 0 ? typesCompatibles : typeLogements);
+      const usage = typeLogement.usages.includes(usageVise) ? usageVise : pick(typeLogement.usages.length > 0 ? typeLogement.usages : (['HABITATION', 'VENTE'] as const));
       const statutBien = pick(statutBiens);
       const statutAnnonce = pick(STATUTS_PONDERES);
-      const estLocation = typeTransaction.id === locationTx?.id;
+      const estLocation = usage === 'HABITATION';
+      const estEvenementiel = usage === 'EVENEMENTIEL';
       const estPublie = statutAnnonce === StatutAnnonce.PUBLIE;
       const estHabitation = ['appartement', 'villa', 'maison', 'studio', 'chambre'].includes(typeLogement.slug);
       const estTerrain = typeLogement.slug === 'terrain';
@@ -86,17 +89,19 @@ export class BienSeeder implements Seeder {
 
       const prix = estLocation
         ? randomInt(50, 800) * 1000
-        : randomInt(5, 150) * 1_000_000;
+        : estEvenementiel
+          ? randomInt(25, 300) * 1000
+          : randomInt(5, 150) * 1_000_000;
 
       const estPremium = estPublie && randomBool(0.25);
       const aEuUneBaisse = randomBool(0.2);
 
       const bien = await prisma.bien.create({
         data: {
-          titre: `${typeLogement.nom} ${estLocation ? 'à louer' : 'à vendre'} à ${quartier.nom}`,
+          titre: `${typeLogement.nom} ${estLocation ? 'à louer' : estEvenementiel ? 'pour vos événements' : 'à vendre'} à ${quartier.nom}`,
           description: faker.lorem.paragraphs(2),
           typeLogementId: typeLogement.id,
-          typeTransactionId: typeTransaction.id,
+          usage,
           statutBienId: statutBien.id,
           proprietaireId: proprietaire.id,
           pays: quartier.ville.pays.nom,
@@ -133,10 +138,22 @@ export class BienSeeder implements Seeder {
           // ET que dateDerniereModificationPrix date de moins de 30 jours (cf. AnnonceDetail.tsx / PropertyCard.tsx).
           prixAncien: aEuUneBaisse ? Math.round(prix * (1 + randomInt(8, 25) / 100)) : undefined,
           dateDerniereModificationPrix: aEuUneBaisse ? pastDate(25) : undefined,
-          frequencePaiement: estLocation ? pick(['Mensuel', 'Trimestriel', 'Annuel']) : undefined,
+          // Mêmes règles que l'application : une vente se paie une fois, sans caution ni charges.
+          frequencePaiement: estLocation ? pick(['mensuel', 'trimestriel', 'annuel']) : usage === 'VENTE' ? 'unique' : undefined,
           chargesIncluses: estLocation ? randomBool(0.3) : false,
-          caution: estLocation ? prix * randomInt(1, 2) : undefined,
-          disponibleLe: futureDate(60),
+          caution: estLocation ? prix * randomInt(1, 2) : estEvenementiel && randomBool(0.5) ? randomInt(2, 10) * 10_000 : undefined,
+          // Une salle disponible n'a pas de date de retour ; réservée ou en maintenance, elle en a une.
+          ...(estEvenementiel
+            ? (() => {
+                const disponibiliteSalle = pick(['DISPONIBLE', 'DISPONIBLE', 'RESERVEE', 'EN_MAINTENANCE'] as const);
+                return {
+                  capaciteAccueil: randomInt(5, 50) * 10,
+                  disponibiliteSalle,
+                  // Jour de retour à minuit UTC, comme l'enregistre la gestion de la salle.
+                  disponibleLe: disponibiliteSalle === 'DISPONIBLE' ? null : jourFutur(randomInt(2, 30)),
+                };
+              })()
+            : { disponibleLe: futureDate(60) }),
           photos: placeholderPhotos(`bien-${i}`, randomInt(3, 8)),
           nbVues: randomInt(0, 500),
           nbFavoris: randomInt(0, 40),

@@ -2,6 +2,7 @@ import { StatusCodes } from "http-status-codes";
 import { AppError } from "../utils/AppError.js";
 import * as Repo from "../repositories/typeLogement.repository.js";
 import type { TypeLogement } from "../generated/prisma/client.js";
+import type { UsageBien } from "../generated/prisma/enums.js";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -27,6 +28,7 @@ export const create = async (data: {
   nom: string;
   image?: string;
   ordre?: number;
+  usages?: UsageBien[];
 }): Promise<TypeLogement> => {
   const slug = toSlug(data.nom);
 
@@ -45,7 +47,7 @@ export const create = async (data: {
 
 export const update = async (
   id: string,
-  data: Partial<{ nom: string; image: string; actif: boolean; ordre: number }>
+  data: Partial<{ nom: string; image: string; actif: boolean; ordre: number; usages: UsageBien[] }>
 ): Promise<TypeLogement> => {
   const existing = await Repo.findById(id);
   if (!existing) {

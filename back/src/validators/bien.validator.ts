@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { USAGES_BIEN } from "../types/usage.types.js";
 
 // ─── Schema pour enregistrer un brouillon (validation souple) ─────────────────
 
@@ -9,7 +10,8 @@ export const saveDraftSchema = z.object({
   titre: z.string().max(200).optional().nullable(),
   description: z.string().max(5000).optional().nullable(),
   typeLogementId: z.uuid().optional().nullable(),
-  typeTransactionId: z.uuid().optional().nullable(),
+  usage: z.enum(USAGES_BIEN, { error: "Usage du bien invalide" }).optional().nullable(),
+  capaciteAccueil: z.coerce.number().int().min(1, "Capacité d'au moins une personne").max(100_000).optional().nullable(),
   statutBienId: z.uuid().optional().nullable(),
 
   pays: z.string().optional().nullable(),
@@ -75,7 +77,7 @@ export const createBienSchema = z.object({
   titre: z.string().min(3, "Le titre doit contenir au moins 3 caractères").max(200),
   description: z.string().max(5000).optional(),
   typeLogementId: z.string().uuid("Type de logement invalide"),
-  typeTransactionId: z.string().uuid("Type de transaction invalide"),
+  usage: z.enum(USAGES_BIEN, { error: "Choisissez l'usage du bien" }),
   statutBienId: z.string().uuid("Statut de bien invalide"),
 
   pays: z.string().optional(),

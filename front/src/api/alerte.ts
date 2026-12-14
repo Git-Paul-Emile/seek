@@ -1,4 +1,5 @@
 import axios from "axios";
+import type { UsageBien } from "@/lib/usage";
 
 const RAW_API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
 const API_URL = RAW_API_URL.endsWith("/api") ? RAW_API_URL : `${RAW_API_URL}/api`;
@@ -8,7 +9,7 @@ const API_URL = RAW_API_URL.endsWith("/api") ? RAW_API_URL : `${RAW_API_URL}/api
 export interface AlertePayload {
   telephone: string;
   typeLogement?: string;
-  typeTransaction?: string;
+  usage?: UsageBien;
   ville?: string;
   quartier?: string;
   prixMin?: number;
@@ -18,7 +19,7 @@ export interface AlertePayload {
 
 export interface AlerteComptePayload {
   typeLogement?: string;
-  typeTransaction?: string;
+  usage?: UsageBien;
   ville?: string;
   quartier?: string;
   prixMin?: number;
@@ -33,7 +34,7 @@ export interface Alerte {
   ville: string | null;
   quartier: string | null;
   typeLogement: string | null;
-  typeTransaction: string | null;
+  usage: UsageBien | null;
   prixMin: number | null;
   prixMax: number | null;
   canalPrefere: string;

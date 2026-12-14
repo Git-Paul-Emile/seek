@@ -43,7 +43,6 @@ export const findById = async (id: string) => {
         include: {
           proprietaire: true,
           typeLogement: true,
-          typeTransaction: true,
           quartierRel: {
             include: { ville: { include: { pays: true } } }
           }

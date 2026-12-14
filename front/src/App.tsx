@@ -38,6 +38,7 @@ const VerifyOwnerPhone = React.lazy(() => import("./pages/owner/VerifyPhone"));
 const OwnerDashboard = React.lazy(() => import("./pages/owner/Dashboard"));
 const OwnerVerification = React.lazy(() => import("./pages/owner/Verification"));
 const HistoriquePaiements = React.lazy(() => import("./pages/owner/HistoriquePaiements"));
+const OwnerAbonnement = React.lazy(() => import("./pages/owner/Abonnement"));
 const Profile = React.lazy(() => import("./pages/owner/Profile"));
 const BiensList = React.lazy(() => import("./pages/owner/biens/BiensList"));
 const AddBien = React.lazy(() => import("./pages/owner/biens/AddBien"));
@@ -47,7 +48,6 @@ const AdminLogin = React.lazy(() => import("./pages/admin/Login"));
 const AdminDashboard = React.lazy(() => import("./pages/admin/Dashboard"));
 const AdminProfile = React.lazy(() => import("./pages/admin/Profile"));
 const TypesLogement = React.lazy(() => import("./pages/admin/categories/TypesLogement"));
-const TypesTransaction = React.lazy(() => import("./pages/admin/categories/TypesTransaction"));
 const StatutsBien = React.lazy(() => import("./pages/admin/categories/StatutsBien"));
 const MeubleEquipement = React.lazy(() => import("./pages/admin/categories/MeubleEquipement"));
 const Annonces = React.lazy(() => import("./pages/admin/Annonces"));
@@ -83,6 +83,8 @@ const FavorisPage = React.lazy(() => import("./pages/public/Favoris"));
 const ComparaisonPage = React.lazy(() => import("./pages/public/ComparaisonPage"));
 const MonComptePage = React.lazy(() => import("./pages/public/MonCompte"));
 const ConfigMonetisationPage = React.lazy(() => import("./pages/admin/monetisation/ConfigMonetisationPage"));
+const PlansAbonnementPage = React.lazy(() => import("./pages/admin/monetisation/PlansAbonnementPage"));
+const AbonnementsAdminPage = React.lazy(() => import("./pages/admin/monetisation/AbonnementsAdminPage"));
 const ConfigSitePage = React.lazy(() => import("./pages/admin/parametres/ConfigSitePage"));
 const LoyersEnRetardPage = React.lazy(() => import("./pages/owner/LoyersEnRetardPage"));
 const SignalementsAdmin = React.lazy(() => import("./pages/admin/SignalementsAdmin"));
@@ -192,6 +194,7 @@ const App = () => (
                     <Route path="/owner/verification" element={<OwnerVerification />} />
                     <Route path="/owner/profile" element={<Profile />} />
                     <Route path="/owner/paiements" element={<HistoriquePaiements />} />
+                    <Route path="/owner/abonnement" element={<OwnerAbonnement />} />
                     <Route path="/owner/biens" element={<BiensList />} />
                     <Route path="/owner/biens/ajouter" element={<AddBien />} />
                     <Route path="/owner/biens/:id" element={<BienDetail />} />
@@ -241,7 +244,6 @@ const App = () => (
                     <Route path="dashboard" element={<AdminDashboard />} />
                     <Route path="profile" element={<AdminProfile />} />
                     <Route path="biens/categories"        element={<TypesLogement />} />
-                    <Route path="biens/transactions"      element={<TypesTransaction />} />
                     <Route path="biens/statuts"           element={<StatutsBien />} />
                     <Route path="biens/meuble-equipement" element={<MeubleEquipement />} />
                     <Route path="annonces"                element={<Annonces />} />
@@ -260,6 +262,8 @@ const App = () => (
                     <Route path="locataires/:id/documents" element={<AdminLocataireDocuments />} />
                     <Route path="contrats/modeles"         element={<ModelesContratPage />} />
                     <Route path="monetisation/config"         element={<ConfigMonetisationPage />} />
+                    <Route path="monetisation/plans"          element={<PlansAbonnementPage />} />
+                    <Route path="monetisation/abonnements"    element={<AbonnementsAdminPage />} />
                     <Route path="parametres/config-site"      element={<ConfigSitePage />} />
                     <Route path="signalements"         element={<SignalementsAdmin />} />
                     <Route path="notifications"         element={<AdminNotificationsPage />} />

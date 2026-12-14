@@ -10,6 +10,7 @@ import type { FlagKey } from "@/hooks/useRechercheFilters";
 import { useTypeLogements } from "@/hooks/useTypeLogements";
 import { formatMontant } from "@/lib/fcfa";
 import { cn } from "@/lib/utils";
+import { NAVIGATION_USAGE, USAGE_URL, USAGES_BIEN, usageDepuisRecherche } from "@/lib/usage";
 
 // Tiroir « Tous les filtres » (planche « Alertes et fenêtres ») : tiroir du bas sur mobile,
 // panneau latéral sans arrondi sur desktop, bouton « Voir N annonces ».
@@ -45,7 +46,7 @@ export function FiltersSheet({ open, onOpenChange, current, onApply }: FiltersSh
   const draft = useFiltersDraft(current, open);
   const { data: types = [] } = useTypeLogements();
   const { data: equipements = [] } = useEquipements();
-  const transaction = draft.get("typeTransaction") === "vente" ? "vente" : "location";
+  const usage = usageDepuisRecherche(new URLSearchParams({ usage: draft.get("usage"), typeTransaction: draft.get("typeTransaction") }));
 
   const equipementsParCategorie = useMemo(() => {
     const groupes = new Map<string, typeof equipements>();
@@ -82,23 +83,29 @@ export function FiltersSheet({ open, onOpenChange, current, onApply }: FiltersSh
           <div className="hide-scrollbar flex-1 overflow-y-auto px-6">
             <Section title="Je veux">
               <div className="flex gap-2">
-                {[
-                  { value: "location", label: "Louer" },
-                  { value: "vente", label: "Acheter" },
-                ].map((option) => (
+                {USAGES_BIEN.map((option) => (
                   <Chip
-                    key={option.value}
-                    selected={draft.get("typeTransaction") === option.value}
-                    onClick={() => draft.edit({ typeTransaction: draft.get("typeTransaction") === option.value ? null : option.value, prixMin: null, prixMax: null })}
+                    key={option}
+                    selected={usage === option}
+                    onClick={() =>
+                      draft.edit({
+                        usage: usage === option ? null : USAGE_URL[option],
+                        typeTransaction: null,
+                        // Le budget et le type n'ont pas le même sens d'un usage à l'autre.
+                        prixMin: null,
+                        prixMax: null,
+                        typeLogement: null,
+                      })
+                    }
                   >
-                    {option.label}
+                    {NAVIGATION_USAGE[option]}
                   </Chip>
                 ))}
               </div>
             </Section>
             <Section title="Type de logement">
               <div className="flex flex-wrap gap-2">
-                {types.map((type) => (
+                {types.filter((type) => !usage || type.usages.includes(usage)).map((type) => (
                   <Chip key={type.id} selected={draft.get("typeLogement") === type.slug} onClick={() => draft.toggleValue("typeLogement", type.slug)}>
                     {type.nom}
                   </Chip>
@@ -107,7 +114,7 @@ export function FiltersSheet({ open, onOpenChange, current, onApply }: FiltersSh
             </Section>
             <div className="border-b border-filet py-5">
               <BudgetSlider
-                transaction={transaction}
+                usage={usage ?? "HABITATION"}
                 min={draft.get("prixMin")}
                 max={draft.get("prixMax")}
                 onChange={(min, max) => draft.edit({ prixMin: min, prixMax: max })}

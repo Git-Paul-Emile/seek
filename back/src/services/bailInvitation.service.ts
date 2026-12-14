@@ -6,6 +6,7 @@ import { getFrontendBaseUrl } from "../config/external.js";
 import * as InvitationRepo from "../repositories/bailInvitation.repository.js";
 import * as BailRepo from "../repositories/bail.repository.js";
 import { envoyerNotification } from "./notification.service.js";
+import { assertBienAvecBail } from "./bail.service.js";
 import { StatutBailInvitation } from "../generated/prisma/enums.js";
 
 const FRONTEND_URL = getFrontendBaseUrl();
@@ -32,11 +33,12 @@ export const creerInvitation = async (
   // Vérifier que le bien appartient au propriétaire
   const bien = await prisma.bien.findUnique({
     where: { id: data.bienId },
-    select: { proprietaireId: true, titre: true, ville: true, adresse: true },
+    select: { proprietaireId: true, titre: true, ville: true, adresse: true, usage: true },
   });
   if (!bien) throw new AppError("Bien introuvable", StatusCodes.NOT_FOUND);
   if (bien.proprietaireId !== proprietaireId)
     throw new AppError("Accès refusé", StatusCodes.FORBIDDEN);
+  assertBienAvecBail(bien.usage);
 
   // Vérifier que le locataire existe
   const locataire = await prisma.locataire.findUnique({
@@ -130,6 +132,11 @@ export const accepterInvitation = async (token: string, locataireId: string) => 
     await InvitationRepo.updateStatut(invitation.id, StatutBailInvitation.EXPIREE);
     throw new AppError("Cette invitation a expiré", StatusCodes.GONE);
   }
+
+  // L'usage du bien a pu changer depuis l'envoi de l'invitation.
+  const bien = await prisma.bien.findUnique({ where: { id: invitation.bienId }, select: { usage: true } });
+  if (!bien) throw new AppError("Bien introuvable", StatusCodes.NOT_FOUND);
+  assertBienAvecBail(bien.usage);
 
   // Vérifier qu'il n'y a pas déjà un bail actif sur ce bien
   const bailExistant = await BailRepo.findActifByBien(invitation.bienId);

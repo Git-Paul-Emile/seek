@@ -1,4 +1,5 @@
 import axios from "axios";
+import type { UsageBien } from "@/lib/usage";
 
 const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
 
@@ -42,7 +43,8 @@ export interface Bien {
   titre: string | null;
   description: string | null;
   typeLogementId: string | null;
-  typeTransactionId: string | null;
+  usage: UsageBien | null;
+  capaciteAccueil: number | null;
   statutBienId: string | null;
   proprietaireId: string;
   pays: string | null;
@@ -87,7 +89,6 @@ export interface Bien {
   createdAt: string;
   updatedAt: string;
   typeLogement?: { id: string; nom: string; slug: string } | null;
-  typeTransaction?: { id: string; nom: string; slug: string } | null;
   statutBien?: { id: string; nom: string; slug: string } | null;
   equipements?: BienEquipement[];
   meubles?: BienMeuble[];
@@ -116,7 +117,8 @@ export interface SaveDraftPayload {
   titre?: string;
   description?: string;
   typeLogementId?: string;
-  typeTransactionId?: string;
+  usage?: UsageBien;
+  capaciteAccueil?: number;
   statutBienId?: string;
   pays?: string;
   region?: string;
@@ -379,7 +381,8 @@ export interface RechercheParams {
   ville?: string;
   quartier?: string;
   typeLogement?: string;
-  typeTransaction?: string;
+  /** Valeur d'URL : habitation, evenementiel ou vente. */
+  usage?: string;
   statutBien?: string;
   proprietaireVerification?: "VERIFIED" | "NON_VERIFIED";
   prixMin?: number;
@@ -431,6 +434,16 @@ export const fetchLieux = (): Promise<LieuxData> =>
   api.get<{ data: LieuxData }>("/public/lieux").then((r) => r.data.data);
 
 // ─── Stats favoris ───────────────────────────────────────────────────────────────
+
+export interface StatsVuesBien {
+  vuesTotales: number;
+  vuesAujourdhui: number;
+  vuesCetteSemaine: number;
+  evolution: { date: string; count: number }[];
+}
+
+export const fetchStatsVuesBien = (bienId: string): Promise<StatsVuesBien> =>
+  api.get<{ data: StatsVuesBien }>(`/${bienId}/stats-vues`).then((r) => r.data.data);
 
 export interface StatsFavorisBien {
   favorisTotaux: number;

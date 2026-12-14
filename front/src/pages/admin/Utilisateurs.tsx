@@ -27,6 +27,7 @@ import { STATUT_ANNONCE } from "@/components/admin/annonces/useModerationAnnonce
 import { EnTeteAdmin, Initiales, LigneChargement, LigneMessage, RechercheAdmin, Tableau, Td, TeteTableau, Th, Tr } from "@/components/admin/table/Tableau";
 import { formatMontant } from "@/lib/fcfa";
 import { messageErreurApi } from "@/lib/erreurApi";
+import { LIBELLE_USAGE } from "@/lib/usage";
 
 // Comptes propriétaires ou locataires (Utilisateurs) : recherche et tableau de la planche 25,
 // puis une fiche en fenêtre avec les biens ou les baux, et les décisions sur le compte.
@@ -110,7 +111,7 @@ function CarteBien({ bien }: { bien: Bien }) {
   const statut = bien.statutAnnonce ? STATUT_ANNONCE[bien.statutAnnonce as StatutAnnonce] : undefined;
   const caracteristiques = [
     bien.typeLogement,
-    bien.typeTransaction,
+    bien.usage ? LIBELLE_USAGE[bien.usage] : null,
     bien.surface != null ? `${bien.surface} m²` : null,
     bien.nbChambres != null ? `${bien.nbChambres} ch.` : null,
   ].filter(Boolean);

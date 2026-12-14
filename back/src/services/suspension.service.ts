@@ -1,5 +1,6 @@
 import { StatusCodes } from "http-status-codes";
 import { AppError } from "../utils/AppError.js";
+import type { UsageBien } from "../generated/prisma/enums.js";
 import * as SuspensionRepo from "../repositories/suspension.repository.js";
 import * as OwnerRepo from "../repositories/owner.repository.js";
 import * as LocataireRepo from "../repositories/locataire.repository.js";
@@ -194,7 +195,7 @@ export interface ProprietaireWithBiens {
     nbSdb: number | null;
     nbPieces: number | null;
     typeLogement: string | null;
-    typeTransaction: string | null;
+    usage: UsageBien | null;
     statutAnnonce: string | null;
     statutBien: string | null;
     statut: string | null;
@@ -233,11 +234,6 @@ export interface TypeLogementInfo {
   nom: string;
 }
 
-export interface TypeTransactionInfo {
-  id: string;
-  nom: string;
-}
-
 export interface StatutBienInfo {
   id: string;
   nom: string;
@@ -265,7 +261,7 @@ export interface BienInfo {
   actif: boolean;
   quartierRel: QuartierInfo | null;
   typeLogement: TypeLogementInfo | null;
-  typeTransaction: TypeTransactionInfo | null;
+  usage: UsageBien | null;
   statutBien: StatutBienInfo | null;
 }
 
@@ -334,7 +330,7 @@ export const getProprietaireWithBiens = async (
     nbSdb: bien.nbSdb,
     nbPieces: bien.nbPieces,
     typeLogement: bien.typeLogement?.nom ?? null,
-    typeTransaction: bien.typeTransaction?.nom ?? null,
+    usage: bien.usage ?? null,
     statutAnnonce: bien.statutAnnonce ?? null,
     statutBien: bien.statutBien?.nom ?? null,
     // Maintient la compatibilite API historique: "statut" texte affiche dans l'admin

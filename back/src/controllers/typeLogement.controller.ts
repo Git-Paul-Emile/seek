@@ -3,6 +3,7 @@ import { StatusCodes } from "http-status-codes";
 import * as TypeLogementService from "../services/typeLogement.service.js";
 import * as CloudinaryService from "../services/cloudinary.service.js";
 import { jsonResponse } from "../utils/responseApi.js";
+import { usagesTypeLogementSchema } from "../validators/typeLogement.validator.js";
 
 // GET /api/types-logement - public
 export const getAll = async (_req: Request, res: Response): Promise<void> => {
@@ -33,6 +34,8 @@ export const create = async (req: Request, res: Response): Promise<void> => {
     nom: req.body.nom,
     image: imageUrl,
     ordre: req.body.ordre !== undefined ? Number(req.body.ordre) : undefined,
+    // Déjà validé par la route ; relu ici pour obtenir la liste typée.
+    usages: req.body.usages !== undefined ? usagesTypeLogementSchema.parse(req.body.usages) : undefined,
   });
 
   res.status(StatusCodes.CREATED).json(
@@ -69,6 +72,7 @@ export const update = async (req: Request, res: Response): Promise<void> => {
     updatePayload.ordre = Number(req.body.ordre);
   }
   if (imageUrl !== undefined) updatePayload.image = imageUrl;
+  if (req.body.usages !== undefined) updatePayload.usages = usagesTypeLogementSchema.parse(req.body.usages);
 
   const type = await TypeLogementService.update(id, updatePayload);
   res.status(StatusCodes.OK).json(

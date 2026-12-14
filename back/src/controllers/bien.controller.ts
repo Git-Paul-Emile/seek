@@ -8,6 +8,7 @@ import { saveDraftSchema } from "../validators/bien.validator.js";
 import { lireEtatTraitement } from "../services/mediasBien.queue.js";
 import { AppError } from "../utils/AppError.js";
 import * as PremiumService from "../services/premium.service.js";
+import { USAGES_BIEN } from "../types/usage.types.js";
 
 // ─── Brouillon ────────────────────────────────────────────────────────────────
 
@@ -195,7 +196,7 @@ export const getDistinctLieux = async (_req: Request, res: Response): Promise<vo
 
 export const searchAnnoncesPubliques = async (req: Request, res: Response): Promise<void> => {
   const {
-    region, ville, quartier, typeLogement, typeTransaction,
+    region, ville, quartier, typeLogement, usage,
     prixMin, prixMax,
     chambres, surfaceMin, surfaceMax,
     meuble, parking, ascenseur, fumeurs, animaux, equipementIds,
@@ -211,7 +212,8 @@ export const searchAnnoncesPubliques = async (req: Request, res: Response): Prom
     ville:               ville    || undefined,
     quartier:            quartier || undefined,
     typeLogementSlug:    typeLogement || undefined,
-    typeTransactionSlug: typeTransaction || undefined,
+    // Insensible à la casse (« vente » ou « VENTE ») ; une valeur inconnue est ignorée.
+    usage:               USAGES_BIEN.find((valeur) => valeur === usage?.toUpperCase()),
     statutBienSlug:      statutBien || undefined,
     proprietaireVerification: proprietaireVerification || undefined,
     prixMin:       prixMin   ? parseInt(prixMin)   : undefined,

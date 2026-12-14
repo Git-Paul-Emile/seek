@@ -3,6 +3,7 @@ import { Chip } from "@/components/ui/Chip";
 import { SORT_OPTIONS, type SortKey, type VueKey, type useRechercheFilters } from "@/hooks/useRechercheFilters";
 import { formatMontant } from "@/lib/fcfa";
 import { cn } from "@/lib/utils";
+import { LIBELLE_USAGE, USAGE_URL, USAGES_BIEN } from "@/lib/usage";
 
 // Puces de filtres rapides et barre d'outils des résultats (nombre, tri, vue).
 
@@ -24,18 +25,22 @@ export function QuickFilters({ filters, children }: { filters: Filters; children
           <X aria-hidden className="size-4" />
         </Chip>
       )}
-      <Chip
-        selected={filters.get("typeTransaction") === "location"}
-        onClick={() =>
-          filters.update({
-            typeTransaction: filters.get("typeTransaction") === "location" ? null : "location",
-            prixMin: null,
-            prixMax: null,
-          })
-        }
-      >
-        Location
-      </Chip>
+      {USAGES_BIEN.map((usage) => (
+        <Chip
+          key={usage}
+          selected={filters.usage === usage}
+          onClick={() =>
+            filters.update({
+              usage: filters.usage === usage ? null : USAGE_URL[usage],
+              prixMin: null,
+              prixMax: null,
+              typeLogement: null,
+            })
+          }
+        >
+          {LIBELLE_USAGE[usage]}
+        </Chip>
+      ))}
       <Chip selected={filters.isOn("meuble")} onClick={() => filters.toggle("meuble")}>
         Meublé
       </Chip>

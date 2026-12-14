@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { Logo } from "@/components/brand/Logo";
 import { useConfigSite } from "@/hooks/useConfigSite";
 import { usePublicSession } from "@/hooks/usePublicSession";
+import { lienRechercheUsage, NAVIGATION_USAGE, USAGES_BIEN } from "@/lib/usage";
 
 // Pied de page de la charte : aplat Baobab foncé, liens utiles, service client.
 
@@ -33,8 +34,7 @@ const Footer = () => {
   const annee = new Date().getFullYear();
 
   const chercher: FooterLink[] = [
-    { to: "/annonces?typeTransaction=location", label: "Louer" },
-    { to: "/annonces?typeTransaction=vente", label: "Acheter" },
+    ...USAGES_BIEN.map((usage) => ({ to: lienRechercheUsage(usage), label: NAVIGATION_USAGE[usage] })),
     { to: "/annonces?vue=carte", label: "Carte des annonces" },
     { to: "/alertes", label: "Alertes SMS" },
   ];

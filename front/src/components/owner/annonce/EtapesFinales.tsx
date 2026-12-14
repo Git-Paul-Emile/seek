@@ -6,6 +6,7 @@ import { FormField } from "@/components/ui/FormField";
 import { formatFcfa, formatSaisieMontant, libelleFrequence, parseMontant } from "@/lib/fcfa";
 import { formatDateLongue } from "@/lib/dates";
 import { cn } from "@/lib/utils";
+import { CHOIX_USAGE } from "@/lib/usage";
 import { CarteChoix, IntituleGroupe } from "./ChampsAnnonce";
 import { DESCRIPTION_MAX, DESCRIPTION_MIN, FREQUENCES, type EtapeId } from "./etapes";
 import type { AnnonceForm } from "./useAnnonceForm";
@@ -33,7 +34,8 @@ function ChampMontant({ valeur, onChange }: { valeur: string; onChange: (chiffre
 
 export function EtapePrix({ form }: { form: AnnonceForm }) {
   const { v, maj, listes, erreurs } = form;
-  const vente = v.frequence === "unique";
+  const habitation = v.usage === "HABITATION";
+  const evenementiel = v.usage === "EVENEMENTIEL";
   return (
     <div className="space-y-6">
       <section>
@@ -52,22 +54,33 @@ export function EtapePrix({ form }: { form: AnnonceForm }) {
         </div>
         {erreurs.statut && <FieldError id="erreur-statut">{erreurs.statut}</FieldError>}
       </section>
-      <FormField label={vente ? "Prix de vente" : "Loyer"} error={erreurs.prix}>
+      <FormField
+        label={habitation ? "Loyer" : evenementiel ? "Tarif le plus bas" : "Prix de vente"}
+        help={evenementiel ? "Affiché « à partir de » sur l'annonce. Vos tarifs détaillés (à l'heure, à la journée…) se règlent ensuite dans la fiche du bien." : undefined}
+        error={erreurs.prix}
+      >
         <ChampMontant valeur={v.prix} onChange={(prix) => maj({ prix })} />
       </FormField>
-      <FormField label="Fréquence de paiement">
-        <NativeSelect value={v.frequence} onChange={(e) => maj({ frequence: e.target.value })}>
-          {FREQUENCES.map((f) => (
-            <option key={f.value} value={f.value}>{f.label}</option>
-          ))}
-        </NativeSelect>
-      </FormField>
-      {!vente && (
-        <FormField label="Caution" hint="(facultatif)" help="Montant demandé à l'entrée et rendu en fin de bail.">
+      {habitation && (
+        <FormField label="Fréquence de paiement">
+          <NativeSelect value={v.frequence} onChange={(e) => maj({ frequence: e.target.value })}>
+            {FREQUENCES.filter((f) => f.value !== "unique").map((f) => (
+              <option key={f.value} value={f.value}>{f.label}</option>
+            ))}
+          </NativeSelect>
+        </FormField>
+      )}
+      {(habitation || evenementiel) && (
+        <FormField
+          label="Caution"
+          hint="(facultatif)"
+          help={habitation ? "Montant demandé à l'entrée et rendu en fin de bail." : "Montant demandé à la réservation et rendu après l'événement."}
+        >
           <ChampMontant valeur={v.caution} onChange={(caution) => maj({ caution })} />
         </FormField>
       )}
-      {v.statutBien && v.statutBien.slug !== STATUT_LIBRE && (
+      {/* Une salle règle sa disponibilité depuis sa fiche, une fois l'annonce créée. */}
+      {!evenementiel && v.statutBien && v.statutBien.slug !== STATUT_LIBRE && (
         <FormField label="Disponible à partir du" hint="(facultatif)">
           <Input type="date" value={v.disponibleLe} onChange={(e) => maj({ disponibleLe: e.target.value })} />
         </FormField>
@@ -99,8 +112,10 @@ export function EtapeRecapitulatif({ form }: { form: AnnonceForm }) {
     v.nbSdb && `${v.nbSdb} sdb`,
     v.nbSalons && `${v.nbSalons} salon${v.nbSalons > 1 ? "s" : ""}`,
   ].filter(Boolean);
-  const frequence = libelleFrequence(v.frequence);
-  const prix = v.prix ? `${formatFcfa(Number(v.prix))}${frequence ? ` par ${frequence}` : ""}` : "";
+  const frequence = v.usage === "HABITATION" ? libelleFrequence(v.frequence) : null;
+  const prix = v.prix
+    ? `${v.usage === "EVENEMENTIEL" ? "À partir de " : ""}${formatFcfa(Number(v.prix))}${frequence ? ` par ${frequence}` : ""}`
+    : "";
   const nbPhotos = v.photosExistantes.length + v.nouvellesPhotos.length;
 
   return (
@@ -124,7 +139,7 @@ export function EtapeRecapitulatif({ form }: { form: AnnonceForm }) {
       <section>
         <IntituleGroupe>Relisez votre annonce</IntituleGroupe>
         <dl className="divide-y divide-filet rounded-card border border-filet px-5">
-          <LigneResume form={form} etape="type" titre="Type" valeur={[v.typeLogement?.nom, v.typeTransaction?.nom].filter(Boolean).join(" · ")} />
+          <LigneResume form={form} etape="type" titre="Type" valeur={[v.usage ? CHOIX_USAGE[v.usage].titre : null, v.typeLogement?.nom].filter(Boolean).join(" · ")} />
           <LigneResume form={form} etape="localisation" titre="Localisation" valeur={[v.quartier?.nom, v.ville?.nom, v.region?.nom, v.pays?.nom].filter(Boolean).join(", ")} />
           <LigneResume form={form} etape="caracteristiques" titre="Caractéristiques" valeur={pieces.join(" · ")} />
           <LigneResume form={form} etape="equipements" titre="Équipements" valeur={v.equipementIds.length ? `${v.equipementIds.length} sélectionné(s)` : ""} />
@@ -134,7 +149,7 @@ export function EtapeRecapitulatif({ form }: { form: AnnonceForm }) {
             form={form}
             etape="prix"
             titre="Prix"
-            valeur={[prix, v.statutBien?.nom, v.disponibleLe ? `disponible le ${formatDateLongue(v.disponibleLe)}` : null].filter(Boolean).join(" · ")}
+            valeur={[prix, v.statutBien?.nom, v.disponibleLe && v.usage !== "EVENEMENTIEL" ? `disponible le ${formatDateLongue(v.disponibleLe)}` : null].filter(Boolean).join(" · ")}
           />
         </dl>
       </section>

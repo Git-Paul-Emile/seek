@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import type { useRechercheFilters } from "@/hooks/useRechercheFilters";
 import { useTypeLogements } from "@/hooks/useTypeLogements";
 import { formatFcfa } from "@/lib/fcfa";
+import { LIBELLE_USAGE } from "@/lib/usage";
 
 // Barre du haut des résultats sur mobile (maquette « Parcours du chercheur », écran 2) :
 // retour, résumé de la recherche, bouton filtres avec compteur.
@@ -28,9 +29,9 @@ export function MobileSearchBar({ filters, onOpenFilters }: { filters: Filters; 
           : "Tout le Sénégal";
 
   const type = types.find((t) => t.slug === filters.get("typeLogement"))?.nom;
-  const transaction = { location: "Location", vente: "Vente" }[filters.get("typeTransaction")];
+  const usage = filters.usage ? LIBELLE_USAGE[filters.usage] : null;
   const budget = filters.get("prixMax") ? `≤ ${formatFcfa(Number(filters.get("prixMax")))}` : null;
-  const resume = [type, transaction, budget].filter(Boolean).join(" · ") || "Tous les biens";
+  const resume = [type, usage, budget].filter(Boolean).join(" · ") || "Tous les biens";
 
   return (
     <div className="flex items-center gap-2 px-4 py-3">

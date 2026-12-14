@@ -17,7 +17,6 @@ import ownerRouter from "../routes/owner.routes.js";
 import verificationRouter from "../routes/verification.routes.js";
 import adminVerificationRouter from "../routes/adminVerification.routes.js";
 import typeLogementRouter from "../routes/typeLogement.routes.js";
-import typeTransactionRouter from "../routes/typeTransaction.routes.js";
 import statutBienRouter from "../routes/statutBien.routes.js";
 import meubleRouter from "../routes/meuble.routes.js";
 import equipementRouter from "../routes/equipement.routes.js";
@@ -42,6 +41,8 @@ import favoriRouter from "../routes/favori.routes.js";
 import comptePublicAuthRouter from "../routes/comptePublicAuth.routes.js";
 import proprietairesRouter, { ownerScoreRouter } from "../routes/trustScore.routes.js";
 import monetisationRouter from "../routes/monetisation.routes.js";
+import salleRouter from "../routes/salle.routes.js";
+import abonnementRouter from "../routes/abonnement.routes.js";
 import ownerBailRouter from "../routes/ownerBail.routes.js";
 import signalementRouter from "../routes/signalement.routes.js";
 import configSiteRouter from "../routes/configSite.routes.js";
@@ -169,7 +170,6 @@ app.use('/api/admin', adminVerificationRouter);
 app.use('/api/types-logement', typeLogementRouter);
 
 // Types de transaction
-app.use('/api/types-transaction', typeTransactionRouter);
 
 // Statuts de bien
 app.use('/api/statuts-bien', statutBienRouter);
@@ -242,8 +242,14 @@ app.use('/api/proprietaires', proprietairesRouter);
 // Score de confiance du propriétaire connecté
 app.use('/api/owner', ownerScoreRouter);
 
-// Monétisation (abonnements, commissions, mises en avant)
+// Monétisation (abonnements, mises en avant)
 app.use('/api/monetisation', monetisationRouter);
+
+// Espaces événementiels : fiche publique, tarifs et disponibilité
+app.use('/api/salles', salleRouter);
+
+// Abonnements propriétaires (quota d'annonces)
+app.use('/api/abonnements', abonnementRouter);
 
 // Configuration globale du site (Footer, Contact)
 app.use('/api/config-site', configSiteRouter);

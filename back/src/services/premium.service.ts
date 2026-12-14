@@ -306,7 +306,6 @@ export const getAnnoncesMiseEnAvant = async (limit: number = MAX_PLACES_MISE_EN_
     take: limit,
     include: {
       typeLogement: true,
-      typeTransaction: true,
       statutBien: true,
       proprietaire: {
         select: { id: true, prenom: true, nom: true, telephone: true, statutVerification: true },

@@ -5,15 +5,22 @@ const url = (query: string) => new URLSearchParams(query);
 
 describe("traduction de l'URL de recherche en paramètres d'API", () => {
   it("transmet les filtres de l'URL et met les annonces Premium en tête", () => {
-    const params = toApiParams(url("typeTransaction=location&ville=Dakar&prixMax=400000&meuble=1"));
+    const params = toApiParams(url("usage=habitation&ville=Dakar&prixMax=400000&meuble=1"));
     expect(params).toMatchObject({
-      typeTransaction: "location",
+      usage: "habitation",
       ville: "Dakar",
       prixMax: 400_000,
       meuble: "1",
       featuredFirst: "1",
       page: 1,
     });
+  });
+
+  it("traduit les anciens liens ?typeTransaction= en usage", () => {
+    expect(toApiParams(url("typeTransaction=location")).usage).toBe("habitation");
+    expect(toApiParams(url("typeTransaction=vente")).usage).toBe("vente");
+    expect(toApiParams(url("usage=evenementiel")).usage).toBe("evenementiel");
+    expect(toApiParams(url("usage=inconnu")).usage).toBeUndefined();
   });
 
   it("trie par défaut des plus récentes aux plus anciennes", () => {

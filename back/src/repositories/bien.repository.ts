@@ -2,7 +2,7 @@ import { prisma } from "../config/database.js";
 import { StatusCodes } from "http-status-codes";
 import { AppError } from "../utils/AppError.js";
 import type { Prisma } from "../generated/prisma/client.js";
-import type { StatutAnnonce } from "../generated/prisma/enums.js";
+import type { DisponibiliteSalle, StatutAnnonce, UsageBien } from "../generated/prisma/enums.js";
 import {
   dernieresAnnoncesCache,
   rechercheCache,
@@ -16,7 +16,9 @@ export interface BienData {
   titre?: string | null;
   description?: string | null;
   typeLogementId?: string | null;
-  typeTransactionId?: string | null;
+  usage?: UsageBien | null;
+  capaciteAccueil?: number | null;
+  disponibiliteSalle?: DisponibiliteSalle | null;
   statutBienId?: string | null;
   proprietaireId: string;
   pays?: string | null;
@@ -71,7 +73,6 @@ export interface EtablissementData {
 
 const BIEN_INCLUDE = {
   typeLogement: { select: { id: true, nom: true, slug: true } },
-  typeTransaction: { select: { id: true, nom: true, slug: true } },
   statutBien: { select: { id: true, nom: true, slug: true } },
   equipements: {
     include: { equipement: { select: { id: true, nom: true } } },
@@ -206,7 +207,6 @@ export const getBiensByProprietaire = async (proprietaireId: string) => {
     orderBy: { createdAt: "desc" },
     include: {
       typeLogement: { select: { id: true, nom: true, slug: true } },
-      typeTransaction: { select: { id: true, nom: true, slug: true } },
       statutBien: { select: { id: true, nom: true, slug: true } },
       proprietaire: {
         select: { id: true, prenom: true, nom: true, telephone: true, email: true, statutVerification: true },
@@ -221,7 +221,6 @@ export const getBienById = async (id: string) => {
     where: { id },
     include: {
       typeLogement: true,
-      typeTransaction: true,
       statutBien: true,
       equipements: {
         include: { equipement: { include: { categorie: true } } },
@@ -305,7 +304,6 @@ export const getAnnonces = async (params: {
       orderBy: { updatedAt: "desc" },
       include: {
         typeLogement: { select: { id: true, nom: true, slug: true } },
-        typeTransaction: { select: { id: true, nom: true, slug: true } },
         statutBien: { select: { id: true, nom: true, slug: true } },
         proprietaire: {
           select: { id: true, prenom: true, nom: true, telephone: true, email: true, statutVerification: true },
@@ -341,7 +339,6 @@ export const getDernieresAnnonces = async (limit: number = 10) => {
     orderBy: { createdAt: "desc" },
     include: {
       typeLogement: { select: { id: true, nom: true, slug: true } },
-      typeTransaction: { select: { id: true, nom: true, slug: true } },
       statutBien: { select: { id: true, nom: true, slug: true } },
       proprietaire: {
         select: { id: true, prenom: true, nom: true, telephone: true, email: true, statutVerification: true },
@@ -370,7 +367,6 @@ export const getAnnoncePublieById = async (id: string) => {
     },
     include: {
       typeLogement: true,
-      typeTransaction: true,
       statutBien: true,
       equipements: {
         include: { equipement: { include: { categorie: true } } },
@@ -444,7 +440,6 @@ function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): nu
 
 const INCLUDE_PUBLIC = {
   typeLogement:    { select: { id: true, nom: true, slug: true } },
-  typeTransaction: { select: { id: true, nom: true, slug: true } },
   statutBien:      { select: { id: true, nom: true, slug: true } },
   proprietaire:    { select: { id: true, prenom: true, nom: true, telephone: true, email: true, statutVerification: true } },
 } as const;
@@ -454,7 +449,7 @@ export const searchAnnoncePubliques = async (params: {
   ville?: string;
   quartier?: string;
   typeLogementSlug?: string;
-  typeTransactionSlug?: string;
+  usage?: UsageBien;
   statutBienSlug?: string;
   proprietaireVerification?: string;
   prixMin?: number;
@@ -519,7 +514,7 @@ export const searchAnnoncePubliques = async (params: {
   }
 
   if (params.typeLogementSlug)    where.typeLogement    = { slug: params.typeLogementSlug };
-  if (params.typeTransactionSlug) where.typeTransaction = { slug: params.typeTransactionSlug };
+  if (params.usage)               where.usage           = params.usage;
   if (params.statutBienSlug)      where.statutBien     = { slug: params.statutBienSlug };
   if (params.proprietaireVerification === "VERIFIED") {
     where.proprietaire = { statutVerification: "VERIFIED" };
@@ -622,7 +617,7 @@ export interface BienWithRelations {
   titre: string | null;
   description: string | null;
   typeLogementId: string | null;
-  typeTransactionId: string | null;
+  usage: UsageBien | null;
   statutBienId: string | null;
   proprietaireId: string;
   pays: string | null;
@@ -641,7 +636,6 @@ export interface BienWithRelations {
   createdAt: Date;
   updatedAt: Date;
   typeLogement: { id: string; nom: string; slug: string } | null;
-  typeTransaction: { id: string; nom: string; slug: string } | null;
   statutBien: { id: string; nom: string; slug: string } | null;
 }
 
@@ -654,7 +648,7 @@ interface SimilarityScore {
  * Score de similarité - adapté aux marchés immobiliers type Seek
  *
  * Critères (score max ≈ 135) :
- *   +35  même type de transaction (vente / location)  - fondamental
+ *   +35  même usage (habitation / événementiel / vente) - fondamental
  *   +30  même type de logement                        - très important
  *   +20  même quartier                                - fort signal géographique
  *   +10  même ville (si quartier différent)           - signal géographique modéré
@@ -665,7 +659,7 @@ interface SimilarityScore {
  *   +10  nb chambres identique                        - même configuration
  *    +5  nb chambres ±1                               - configuration proche
  *
- * Seuil de pertinence : >= 65 (au moins même type de transaction + même type de logement)
+ * Seuil de pertinence : >= 65 (au moins même usage + même type de logement)
  */
 function calculateSimilarityScore(
   bien: BienWithRelations,
@@ -675,9 +669,8 @@ function calculateSimilarityScore(
 
   let score = 0;
 
-  // 1. Même type de transaction - FONDAMENTAL
-  if (bien.typeTransactionId && referenceBien.typeTransactionId &&
-      bien.typeTransactionId === referenceBien.typeTransactionId) {
+  // 1. Même usage - FONDAMENTAL
+  if (bien.usage && referenceBien.usage && bien.usage === referenceBien.usage) {
     score += 35;
   }
 
@@ -745,7 +738,7 @@ export const getAnnoncesSimilairesWithScore = async (
     select: {
       id: true,
       typeLogementId: true,
-      typeTransactionId: true,
+      usage: true,
       ville: true,
       quartier: true,
       prix: true,
@@ -761,19 +754,18 @@ export const getAnnoncesSimilairesWithScore = async (
   const excludedIds = [bienId];
   const POOL_FACTOR = 4; // candidats à évaluer par slot demandé
 
-  // ── Niveau 1 : même ville + même transaction + même type de logement ──────
+  // ── Niveau 1 : même ville + même usage + même type de logement ────────────
   let candidates = await prisma.bien.findMany({
     where: {
       statutAnnonce: "PUBLIE",
       actif: true,
       id: { notIn: excludedIds },
       ville: referenceBien.ville,
-      typeTransactionId: referenceBien.typeTransactionId,
+      usage: referenceBien.usage,
       typeLogementId: referenceBien.typeLogementId,
     },
     include: {
       typeLogement: { select: { id: true, nom: true, slug: true } },
-      typeTransaction: { select: { id: true, nom: true, slug: true } },
       statutBien: { select: { id: true, nom: true, slug: true } },
     },
     orderBy: { createdAt: "desc" },
@@ -782,7 +774,7 @@ export const getAnnoncesSimilairesWithScore = async (
 
   const foundIds = [...excludedIds, ...candidates.map(b => b.id)];
 
-  // ── Niveau 2 : même ville + même transaction (type logement libre) ─────────
+  // ── Niveau 2 : même ville + même usage (type logement libre) ──────────────
   if (candidates.length < limit * POOL_FACTOR) {
     const extras = await prisma.bien.findMany({
       where: {
@@ -790,12 +782,11 @@ export const getAnnoncesSimilairesWithScore = async (
         actif: true,
         id: { notIn: foundIds },
         ville: referenceBien.ville,
-        typeTransactionId: referenceBien.typeTransactionId,
+        usage: referenceBien.usage,
         typeLogementId: referenceBien.typeLogementId,
       },
       include: {
         typeLogement: { select: { id: true, nom: true, slug: true } },
-        typeTransaction: { select: { id: true, nom: true, slug: true } },
         statutBien: { select: { id: true, nom: true, slug: true } },
       },
       orderBy: { createdAt: "desc" },
@@ -805,20 +796,19 @@ export const getAnnoncesSimilairesWithScore = async (
     foundIds.push(...extras.map(b => b.id));
   }
 
-  // ── Niveau 3 : même transaction + même type logement (autre ville) ────────
+  // ── Niveau 3 : même usage + même type logement (autre ville) ──────────────
   if (candidates.length < limit * POOL_FACTOR) {
     const extras = await prisma.bien.findMany({
       where: {
         statutAnnonce: "PUBLIE",
         actif: true,
         id: { notIn: foundIds },
-        typeTransactionId: referenceBien.typeTransactionId,
+        usage: referenceBien.usage,
         typeLogementId: referenceBien.typeLogementId,
         ...(referenceBien.ville ? { NOT: { ville: referenceBien.ville } } : {}),
       },
       include: {
         typeLogement: { select: { id: true, nom: true, slug: true } },
-        typeTransaction: { select: { id: true, nom: true, slug: true } },
         statutBien: { select: { id: true, nom: true, slug: true } },
       },
       orderBy: { createdAt: "desc" },
@@ -849,7 +839,7 @@ export const getAnnoncesSimilairesWithScore = async (
 export const getAnnoncesSimilaires = async (
   bienId: string,
   _typeLogementId: string | null,
-  _typeTransactionId: string | null,
+  _usage: UsageBien | null,
   _ville: string | null,
   limit: number = 4
 ) => {

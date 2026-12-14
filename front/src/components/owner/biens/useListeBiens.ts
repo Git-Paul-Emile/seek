@@ -11,7 +11,8 @@ export type FiltreBiens = "TOUS" | "ASSOCIE" | "NON_ASSOCIE" | "MIS_EN_AVANT" | 
 export const FILTRES_BIENS: { valeur: FiltreBiens; label: string; test: (b: Bien) => boolean }[] = [
   { valeur: "TOUS", label: "Tous", test: () => true },
   { valeur: "ASSOCIE", label: "Occupés", test: (b) => Boolean(b.hasBailActif) },
-  { valeur: "NON_ASSOCIE", label: "Sans locataire", test: (b) => !b.hasBailActif },
+  // Seul un bien loué pour habitation peut avoir un locataire.
+  { valeur: "NON_ASSOCIE", label: "Sans locataire", test: (b) => b.usage === "HABITATION" && !b.hasBailActif },
   { valeur: "MIS_EN_AVANT", label: "Mis en avant", test: (b) => Boolean(b.estMisEnAvant) },
   { valeur: "BROUILLON", label: "Brouillons", test: (b) => b.statutAnnonce === "BROUILLON" },
   { valeur: "EN_ATTENTE", label: "En attente", test: (b) => b.statutAnnonce === "EN_ATTENTE" },

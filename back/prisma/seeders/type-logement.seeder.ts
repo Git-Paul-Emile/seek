@@ -1,11 +1,14 @@
 import type { PrismaClient } from '../../src/generated/prisma/client.js';
 import type { Seeder } from './seeder.interface.js';
+import type { UsageBien } from '../../src/generated/prisma/enums.js';
 
 interface TypeLogementData {
   nom: string;
   slug: string;
   image: string;
   ordre: number;
+  /** Usages ouverts à ce type ; par défaut location pour habitation et vente. */
+  usages?: UsageBien[];
 }
 
 const TYPES_LOGEMENT: readonly TypeLogementData[] = [
@@ -68,6 +71,7 @@ const TYPES_LOGEMENT: readonly TypeLogementData[] = [
     slug: 'espace-evenementiel',
     image: 'https://images.unsplash.com/photo-1519167758481-83f550bb49b3?w=400&q=80&auto=format&fit=crop',
     ordre: 10,
+    usages: ['EVENEMENTIEL'],
   },
 ];
 
@@ -79,7 +83,8 @@ export class TypeLogementSeeder implements Seeder {
       await prisma.typeLogement.upsert({
         where:  { slug: type.slug },
         update: { nom: type.nom, image: type.image, ordre: type.ordre },
-        create: { ...type, actif: true },
+        // Les usages ne sont fixés qu'à la création : l'admin peut les modifier ensuite.
+        create: { ...type, usages: type.usages ?? ['HABITATION', 'VENTE'], actif: true },
       });
       console.log(`  ✔ Type : ${type.nom}`);
     }

@@ -11,6 +11,7 @@ import { AnnonceContactForm } from "@/components/annonce-detail/AnnonceContactFo
 import { DescriptionEquipements } from "@/components/annonce-detail/DescriptionEquipements";
 import { LocalisationSection } from "@/components/annonce-detail/LocalisationSection";
 import { ProprietaireCard } from "@/components/annonce-detail/ProprietaireCard";
+import { InfosSalle } from "@/components/annonce-detail/InfosSalle";
 import { VideoSection } from "@/components/annonce-detail/VideoSection";
 import { ListingCard } from "@/components/annonces/ListingCard";
 import { PropertyIllustration } from "@/components/brand/PropertyIllustration";
@@ -115,6 +116,7 @@ export default function AnnonceDetail() {
           </div>
           <div className="mt-6 space-y-10 lg:mt-8">
             <AnnonceResume bien={bien} />
+            {bien.usage === "EVENEMENTIEL" && <InfosSalle bien={bien} />}
             <CaracteristiquesGrid bien={bien} />
             <DescriptionEquipements bien={bien} />
             <VideoSection bien={bien} />

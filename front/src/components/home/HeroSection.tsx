@@ -1,15 +1,13 @@
 import { DakarSkyline } from "@/components/brand/DakarSkyline";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { HomeSearchForm } from "@/components/home/HomeSearchForm";
-import { useHomeSearch, type TransactionChoice } from "@/hooks/useHomeSearch";
+import { useHomeSearch } from "@/hooks/useHomeSearch";
+import { NAVIGATION_USAGE, USAGES_BIEN } from "@/lib/usage";
 
-// Hero de la charte : l'arche (Dakar vue à travers la porte), Louer ou Acheter,
-// et la recherche de biens.
+// Hero de la charte : l'arche (Dakar vue à travers la porte), louer, organiser un événement
+// ou acheter, et la recherche de biens.
 
-const TRANSACTIONS: { value: TransactionChoice; label: string }[] = [
-  { value: "location", label: "Louer" },
-  { value: "vente", label: "Acheter" },
-];
+const USAGES = USAGES_BIEN.map((usage) => ({ value: usage, label: NAVIGATION_USAGE[usage] }));
 
 const VILLES_AFFICHEES = 4;
 
@@ -34,9 +32,9 @@ const HeroSection = () => {
           <SegmentedControl
             label="Type de recherche"
             tone="sur-baobab"
-            options={TRANSACTIONS}
-            value={search.transaction}
-            onChange={search.changeTransaction}
+            options={USAGES}
+            value={search.usage}
+            onChange={search.changeUsage}
           />
           <h1
             id="hero-titre"

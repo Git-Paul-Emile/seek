@@ -2,6 +2,7 @@ import { Armchair, CalendarDays, Eye, MapPin } from "lucide-react";
 import type { Bien } from "@/api/bien";
 import { formatDateLongue, formatIlYA } from "@/lib/dates";
 import { formatFcfa, libelleFrequence } from "@/lib/fcfa";
+import { LIBELLE_USAGE } from "@/lib/usage";
 
 // Haut de la fiche : badges, titre, quartier, prix et conditions, puis repères de fraîcheur.
 // Charte « Le prix et le lieu d'abord ».
@@ -10,7 +11,8 @@ const conditions = (bien: Bien): string | null => {
   const parties: string[] = [];
   if (bien.chargesIncluses) parties.push("Charges incluses");
   if (bien.caution) {
-    const mois = bien.prix && bien.caution % bien.prix === 0 ? bien.caution / bien.prix : null;
+    // Une caution exprimée en mois de loyer n'a de sens que pour une location d'habitation.
+    const mois = bien.usage === "HABITATION" && bien.prix && bien.caution % bien.prix === 0 ? bien.caution / bien.prix : null;
     parties.push(mois ? `Caution ${mois} mois (${formatFcfa(bien.caution)})` : `Caution ${formatFcfa(bien.caution)}`);
   }
   return parties.length ? parties.join(" · ") : null;
@@ -25,9 +27,9 @@ export function AnnonceResume({ bien }: { bien: Bien }) {
   return (
     <div>
       <div className="flex flex-wrap gap-2">
-        {bien.typeTransaction && (
+        {bien.usage && (
           <span className="rounded-full border border-bord-champ px-3 py-1 text-overline font-bold uppercase text-encre">
-            {bien.typeTransaction.slug === "vente" ? "Vente" : "Location"}
+            {LIBELLE_USAGE[bien.usage]}
           </span>
         )}
         {bien.meuble && (
@@ -53,6 +55,7 @@ export function AnnonceResume({ bien }: { bien: Bien }) {
       <div className="mt-5 border-y border-filet py-5">
         {bien.prix !== null ? (
           <p className="tabular flex flex-wrap items-baseline gap-x-2">
+            {bien.usage === "EVENEMENTIEL" && <span className="text-body-l text-texte2">À partir de</span>}
             <span className="text-price-l font-display font-bold text-encre lg:text-[40px] lg:leading-[44px]">
               {formatFcfa(bien.prix)}
             </span>
@@ -74,7 +77,8 @@ export function AnnonceResume({ bien }: { bien: Bien }) {
         {publication && <li>Publiée {formatIlYA(publication)}</li>}
       </ul>
 
-      {bien.disponibleLe && (
+      {/* Une salle affiche sa disponibilité dans son propre bloc (InfosSalle). */}
+      {bien.disponibleLe && bien.usage !== "EVENEMENTIEL" && (
         <div className="mt-6 flex gap-4 rounded-card bg-soleil-100 p-5">
           <CalendarDays aria-hidden className="size-5 shrink-0 text-encre" strokeWidth={1.75} />
           <div>

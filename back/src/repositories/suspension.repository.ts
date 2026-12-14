@@ -193,11 +193,7 @@ export const getProprietaireWithBiens = async (id: string) => {
               nom: true,
             },
           },
-          typeTransaction: {
-            select: {
-              nom: true,
-            },
-          },
+          usage: true,
           statutBien: {
             select: {
               nom: true,
@@ -294,12 +290,7 @@ export const getLocataireWithBails = async (id: string) => {
                   nom: true,
                 },
               },
-              typeTransaction: {
-                select: {
-                  id: true,
-                  nom: true,
-                },
-              },
+              usage: true,
               statutBien: {
                 select: {
                   id: true,

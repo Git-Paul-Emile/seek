@@ -55,17 +55,19 @@ import {
   useHistoriqueBails, useMessagesBailOwner, useMarquerMessagesBailOwnerLus,
 } from "@/hooks/useBail";
 import BailForm from "./BailForm";
+import { GestionSalle } from "@/components/owner/salle/GestionSalle";
 import ContratModal from "./ContratModal";
 import PremiumPayment from "@/components/owner/PremiumPayment";
 import { generateQuittancePDF } from "@/lib/generateQuittance";
 import { useEnvoyerRappel } from "@/hooks/useQuittance";
 import { useOwnerAuth } from "@/context/OwnerAuthContext";
 import { useDocumentsBien, useDeleteDocumentBien } from "@/hooks/useDocumentBien";
-import { useStatsFavorisBien } from "@/hooks/useBien";
+import { useStatsFavorisBien, useStatsVuesBien } from "@/hooks/useBien";
 import { formatDateLongue } from "@/lib/dates";
 import { messageErreurApi } from "@/lib/erreurApi";
 import { formatFcfa, libelleFrequence } from "@/lib/fcfa";
 import { cn } from "@/lib/utils";
+import { CHOIX_USAGE, usageAvecBail } from "@/lib/usage";
 
 // Fiche d'un bien côté propriétaire : annonce (photos, caractéristiques, équipements), puis
 // dans la colonne latérale le bail en cours, le suivi des loyers, la mise en avant et les documents.
@@ -264,7 +266,8 @@ export default function BienDetail() {
   const annuler = useAnnulerAnnonce();
   const soumettre = useSoumettreBien();
 
-  const isLocation = bien?.typeTransaction?.slug === "location";
+  // Bail, loyers et quittances n'existent que pour une location d'habitation.
+  const isLocation = usageAvecBail(bien?.usage);
   const { data: bail, refetch: refetchBail } = useBailActif(
     isLocation ? (id ?? "") : ""
   );
@@ -298,6 +301,7 @@ export default function BienDetail() {
   const { owner } = useOwnerAuth();
   const queryClient = useQueryClient();
   const { data: statsFavoris } = useStatsFavorisBien(id);
+  const { data: statsVues } = useStatsVuesBien(id, bien?.statutAnnonce === "PUBLIE");
 
   const [photoIndex, setPhotoIndex] = useState(0);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -510,13 +514,16 @@ export default function BienDetail() {
         </div>
       )}
 
-      {/* Stats vues & favoris */}
+      {/* Statistiques de l'annonce : vues et favoris */}
       {statut === "PUBLIE" && (
         <dl className="grid grid-cols-2 gap-3 sm:max-w-md">
           <div className="grid grid-cols-[auto_1fr] items-center gap-x-3 rounded-card bg-white p-4">
             <Eye aria-hidden className="row-span-2 size-5 text-baobab" />
             <dd className="text-h3 font-bold text-encre">{(bien.nbVues ?? 0).toLocaleString("fr-FR")}</dd>
-            <dt className="text-body-m text-texte2">vue{(bien.nbVues ?? 0) > 1 ? "s" : ""}</dt>
+            <dt className="text-body-m text-texte2">
+              vue{(bien.nbVues ?? 0) > 1 ? "s" : ""}
+              {statsVues && statsVues.vuesCetteSemaine > 0 && `, dont ${statsVues.vuesCetteSemaine.toLocaleString("fr-FR")} en 7 jours`}
+            </dt>
           </div>
           <div className="grid grid-cols-[auto_1fr] items-center gap-x-3 rounded-card bg-white p-4">
             <Heart aria-hidden className="row-span-2 size-5 text-baobab" />
@@ -529,6 +536,9 @@ export default function BienDetail() {
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
         {/* Colonne principale */}
         <div className="space-y-5 lg:col-span-2">
+          {/* Espace événementiel : disponibilité et tarifs */}
+          {bien.usage === "EVENEMENTIEL" && <GestionSalle bienId={bien.id} />}
+
           {/* Galerie */}
           <Section title="Photos">
             {photos.length === 0 ? (
@@ -1026,7 +1036,7 @@ export default function BienDetail() {
           <Section title="Classification">
             <dl>
               <InfoRow label="Type de logement"    value={bien.typeLogement?.nom} />
-              <InfoRow label="Type de transaction" value={bien.typeTransaction?.nom} />
+              <InfoRow label="Usage"               value={bien.usage ? CHOIX_USAGE[bien.usage].titre : null} />
               <InfoRow label="Statut du bien"      value={bien.statutBien?.nom} />
             </dl>
           </Section>
@@ -1040,13 +1050,14 @@ export default function BienDetail() {
           <Section title="Tarifs">
             {bien.prix && (
               <p className="mb-2 font-display text-price-l font-bold text-encre">
+                {bien.usage === "EVENEMENTIEL" && <span className="font-body text-body-l font-semibold text-texte2">À partir de </span>}
                 {formatFcfa(bien.prix)}
-                {frequence && <span className="font-body text-body-l font-semibold text-texte2"> / {frequence}</span>}
+                {frequence && bien.usage === "HABITATION" && <span className="font-body text-body-l font-semibold text-texte2"> / {frequence}</span>}
               </p>
             )}
             <dl>
               <InfoRow label="Caution"          value={bien.caution ? formatFcfa(bien.caution) : null} />
-              <InfoRow label="Charges incluses" value={bien.chargesIncluses ? "Oui" : "Non"} />
+              {bien.usage === "HABITATION" && <InfoRow label="Charges incluses" value={bien.chargesIncluses ? "Oui" : "Non"} />}
               {bien.disponibleLe && <InfoRow label="Disponible le" value={formatDateLongue(bien.disponibleLe)} />}
             </dl>
           </Section>

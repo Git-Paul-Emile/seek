@@ -15,6 +15,12 @@ export const getConfigHandler = async (req: Request, res: Response) => {
 
 const updateConfigSchema = z.object({
   miseEnAvantActive: z.boolean({ error: "miseEnAvantActive doit valoir true ou false" }),
+  abonnementsActifs: z.boolean({ error: "abonnementsActifs doit valoir true ou false" }),
+  quotaAnnoncesGratuites: z
+    .number({ error: "Indiquez le nombre d'annonces gratuites" })
+    .int()
+    .min(0, "Zéro annonce gratuite au minimum")
+    .max(1000),
 });
 
 export const updateConfigHandler = async (req: Request, res: Response) => {

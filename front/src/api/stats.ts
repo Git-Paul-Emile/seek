@@ -1,4 +1,5 @@
 import axios from "axios";
+import type { UsageBien } from "@/lib/usage";
 
 const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
 
@@ -19,7 +20,7 @@ export interface SiteStats {
 export interface AdminStats {
   annoncesByStatut: { statut: string; count: number }[];
   annoncesByTypeLogement: { nom: string; count: number }[];
-  annoncesByTypeTransaction: { nom: string; count: number }[];
+  annoncesByUsage: { usage: UsageBien; count: number }[];
   topVilles: { ville: string; count: number }[];
   totalProprietaires: number;
   totalBiens: number;
@@ -97,12 +98,16 @@ export const fetchProprietaireDetail = (id: string) =>
 
 // ─── Revenus ──────────────────────────────────────────────────────────────────
 
+/** Revenus de SEEK (mises en avant et abonnements) ; les loyers des propriétaires sont suivis à part. */
 export interface RevenusStats {
   totalRevenus: number;
-  revenusMois: number;
   revenusPremium: number;
-  revenus12Mois: { mois: string; total: number }[];
-  revenus12MoisPremium: { mois: string; total: number }[];
+  revenus12MoisPremium: { mois: string; montant: number }[];
+  revenusAbonnements: number;
+  revenus12MoisAbonnements: { mois: string; montant: number }[];
+  loyersEncaisses: number;
+  loyersMois: number;
+  loyers12Mois: { mois: string; montant: number }[];
   topProprietairesLoyer: {
     id: string;
     prenom: string;

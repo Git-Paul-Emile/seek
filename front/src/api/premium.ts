@@ -1,4 +1,5 @@
 import axios from "axios";
+import type { UsageBien } from "@/lib/usage";
 
 const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
 
@@ -213,7 +214,7 @@ export interface AnnonceMiseEnAvant {
   nbChambres: number | null;
   nbSdb: number | null;
   typeLogement: { id: string; nom: string; slug: string } | null;
-  typeTransaction: { id: string; nom: string; slug: string } | null;
+  usage: UsageBien | null;
   statutBien: { id: string; nom: string; slug: string } | null;
   estMisEnAvant: boolean;
   dateDebutPromotion: string | null;

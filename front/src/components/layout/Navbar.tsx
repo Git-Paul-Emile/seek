@@ -6,6 +6,7 @@ import { Logo } from "@/components/brand/Logo";
 import { Button } from "@/components/ui/button";
 import { usePublicSession } from "@/hooks/usePublicSession";
 import { cn } from "@/lib/utils";
+import { lienRechercheUsage, NAVIGATION_USAGE, USAGE_URL, USAGES_BIEN } from "@/lib/usage";
 
 // En-tête public de la charte (planches « Accueil desktop » et « Accueil mobile »).
 // Sur l'accueil il est posé sur l'aplat Baobab du hero ; ailleurs il est blanc.
@@ -13,8 +14,7 @@ import { cn } from "@/lib/utils";
 export type NavbarTone = "baobab" | "blanc";
 
 const NAV_LINKS = [
-  { to: "/annonces?typeTransaction=location", label: "Louer", match: "location" },
-  { to: "/annonces?typeTransaction=vente", label: "Acheter", match: "vente" },
+  ...USAGES_BIEN.map((usage) => ({ to: lienRechercheUsage(usage), label: NAVIGATION_USAGE[usage], match: `usage=${USAGE_URL[usage]}` })),
   { to: "/annonces?vue=carte", label: "Carte", match: "carte" },
   { to: "/proprietaires", label: "Propriétaires", match: "proprietaires" },
 ];
@@ -30,7 +30,7 @@ interface NavbarProps {
 function isLinkActive(match: string, pathname: string, search: string) {
   if (match === "proprietaires") return pathname === "/proprietaires";
   if (match === "carte") return search.includes("vue=carte");
-  return search.includes(`typeTransaction=${match}`);
+  return search.includes(match);
 }
 
 function MobileMenu({ tone }: { tone: NavbarTone }) {

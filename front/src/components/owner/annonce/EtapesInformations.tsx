@@ -10,36 +10,41 @@ import { illustrationForType } from "@/components/brand/illustrationKind";
 import DynamicForm from "@/components/form/DynamicForm";
 import { CarteChoix, Compteur, IntituleGroupe } from "./ChampsAnnonce";
 import type { AnnonceForm } from "./useAnnonceForm";
+import { CHOIX_USAGE, USAGES_BIEN } from "@/lib/usage";
 
 // Étapes 1 à 3 : type de bien, localisation, caractéristiques.
 
 export function EtapeType({ form }: { form: AnnonceForm }) {
-  const { v, maj, listes, erreurs, choisirType, verificationType } = form;
+  const { v, listes, erreurs, choisirType, choisirUsage, usageVerrouille, verificationType } = form;
   return (
     <div className="space-y-8">
       <section>
-        <IntituleGroupe>Vous proposez ce bien…</IntituleGroupe>
-        <div className="grid grid-cols-2 gap-3">
-          {listes.transactions.map((transaction) => (
+        <IntituleGroupe>Que souhaitez-vous faire de ce bien ?</IntituleGroupe>
+        <div className="grid gap-3 sm:grid-cols-3">
+          {USAGES_BIEN.map((usage) => (
             <CarteChoix
-              key={transaction.id}
-              selectionne={v.typeTransaction?.id === transaction.id}
-              onClick={() =>
-                maj({ typeTransaction: transaction, frequence: /vente|achat/i.test(transaction.slug) ? "unique" : v.frequence === "unique" ? "mensuel" : v.frequence })
-              }
-              className="min-h-16 items-center px-4 text-title font-semibold text-encre"
+              key={usage}
+              selectionne={v.usage === usage}
+              disabled={usageVerrouille && usage !== v.usage}
+              onClick={() => choisirUsage(usage)}
+              className="flex-col items-start gap-1 px-4 py-4 text-left"
             >
-              {transaction.nom}
+              <span className="text-title font-semibold text-encre">{CHOIX_USAGE[usage].titre}</span>
+              <span className="text-body-m text-texte2">{CHOIX_USAGE[usage].description}</span>
             </CarteChoix>
           ))}
         </div>
-        {erreurs.transaction && <FieldError id="erreur-transaction">{erreurs.transaction}</FieldError>}
+        {usageVerrouille && (
+          <p className="mt-2 text-caption text-texte2">Ce bien a un bail en cours : son usage ne peut pas changer avant la fin du bail.</p>
+        )}
+        {erreurs.usage && <FieldError id="erreur-usage">{erreurs.usage}</FieldError>}
       </section>
 
       <section>
         <IntituleGroupe>Type de bien</IntituleGroupe>
+        {!v.usage && <p className="text-body-m text-texte2">Choisissez d'abord ce que vous souhaitez faire du bien.</p>}
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          {listes.types.map((type) => (
+          {listes.typesDeLUsage.map((type) => (
             <CarteChoix
               key={type.id}
               selectionne={v.typeLogement?.id === type.id}
@@ -181,6 +186,20 @@ export function EtapeCaracteristiques({ form }: { form: AnnonceForm }) {
 
   return (
     <div className="space-y-8">
+      {v.usage === "EVENEMENTIEL" && (
+        <FormField label="Capacité d'accueil" help="Nombre maximal de personnes : les demandes au-delà sont refusées." error={erreurs.capacite}>
+          <div className="relative">
+            <Input
+              inputMode="numeric"
+              value={v.capaciteAccueil}
+              onChange={(e) => maj({ capaciteAccueil: e.target.value.replace(/\D/g, "").slice(0, 6) })}
+              className="pr-28"
+            />
+            <span aria-hidden className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-body-l text-texte2">personnes</span>
+          </div>
+        </FormField>
+      )}
+
       {(champsSysteme.has("surface") || champsSysteme.has("etage")) && (
         <div className="grid grid-cols-2 gap-4">
           {champsSysteme.has("surface") && (

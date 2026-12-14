@@ -39,6 +39,7 @@ const TYPE_LABELS: Record<string, string> = {
   PAIEMENT_PREMIUM: "Mise en avant",
   PAIEMENT_PROMOTION: "Promotion",
   MISE_EN_AVANT: "Mise en avant (ancienne)",
+  ABONNEMENT: "Abonnement propriétaire",
   RESTITUTION_CAUTION: "Restitution de caution",
   REMBOURSEMENT: "Remboursement",
 };

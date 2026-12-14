@@ -43,7 +43,7 @@ export const BAIL_INCLUDE = {
       prix: true,
       caution: true,
       frequencePaiement: true,
-      typeTransaction: { select: { slug: true } },
+      usage: true,
     },
   },
 } as const;

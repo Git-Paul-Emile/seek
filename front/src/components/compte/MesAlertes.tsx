@@ -7,13 +7,14 @@ import { StatusBadge } from "@/components/ui/StatusBadge";
 import { Switch } from "@/components/ui/Switch";
 import { useActiverAlerte, useDesactiverAlerte, useMesAlertes, useSupprimerAlerte } from "@/hooks/useAlerte";
 import { formatFcfa } from "@/lib/fcfa";
+import { LIBELLE_USAGE } from "@/lib/usage";
 
 // Alertes SMS du compte : activer, mettre en pause, supprimer. Le quota est fixé par le backend.
 
 const QUOTA_ALERTES = 2;
 
 const resume = (alerte: Alerte) =>
-  [alerte.typeLogement, alerte.quartier ?? alerte.ville, alerte.prixMax ? `jusqu'à ${formatFcfa(alerte.prixMax)}` : null]
+  [alerte.usage ? LIBELLE_USAGE[alerte.usage] : null, alerte.typeLogement, alerte.quartier ?? alerte.ville, alerte.prixMax ? `jusqu'à ${formatFcfa(alerte.prixMax)}` : null]
     .filter(Boolean)
     .join(" · ") || "Toutes les nouvelles annonces";
 

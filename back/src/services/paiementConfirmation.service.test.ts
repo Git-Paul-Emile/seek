@@ -366,3 +366,59 @@ describe("quittance après paiement", () => {
     expect(repository.echeances.get("echeance-1")?.statut).toBe("PAYE");
   });
 });
+
+describe("confirmation d'un abonnement", () => {
+  const metadataPlan = { payment_id: "pay-1", plan_id: "plan-pro", plan_nom: "Pro", duree_jours: 30, quota_annonces: 15 };
+  const abonnement = (metadata: Record<string, unknown> = metadataPlan) =>
+    repository.ajouterTransaction({ type: "ABONNEMENT", bienId: null, bailId: null, echeanceId: null, locataireId: null, montant: 10000, metadata });
+
+  it("active l'abonnement pour la durée du plan et prévient le propriétaire", async () => {
+    const transaction = abonnement();
+    gateway.paiementReussi("pay-1", "10000.00");
+
+    await traiterEvenementPaiement(succes(), deps);
+
+    expect(repository.statut(transaction.id)).toBe("CONFIRME");
+    expect(repository.abonnements).toEqual([
+      expect.objectContaining({
+        proprietaireId: "proprietaire-1",
+        transactionId: transaction.id,
+        planNom: "Pro",
+        quotaAnnonces: 15,
+        prix: 10000,
+        dateDebut: MAINTENANT,
+        dateFin: new Date("2027-01-06T12:00:00Z"),
+      }),
+    ]);
+    expect(repository.messagesProprietaire.at(-1)?.titre).toBe("Abonnement activé");
+  });
+
+  it("prolonge un abonnement du même plan encore en cours au lieu de le superposer", async () => {
+    repository.abonnements.push({
+      proprietaireId: "proprietaire-1",
+      transactionId: "ancienne",
+      planId: "plan-pro",
+      planNom: "Pro",
+      quotaAnnonces: 15,
+      prix: 10000,
+      dateDebut: new Date("2026-11-20T00:00:00Z"),
+      dateFin: new Date("2026-12-20T00:00:00Z"),
+    });
+    abonnement();
+    gateway.paiementReussi("pay-1", "10000.00");
+
+    await traiterEvenementPaiement(succes(), deps);
+
+    expect(repository.abonnements.at(-1)).toMatchObject({ dateDebut: new Date("2026-12-20T00:00:00Z"), dateFin: new Date("2027-01-19T00:00:00Z") });
+  });
+
+  it("n'active rien et signale une anomalie si le plan manque dans la transaction", async () => {
+    const transaction = abonnement({ payment_id: "pay-1" });
+    gateway.paiementReussi("pay-1", "10000.00");
+
+    await traiterEvenementPaiement(succes(), deps);
+
+    expect(repository.abonnements).toHaveLength(0);
+    expect(repository.anomalie(transaction.id)?.code).toBe("METADONNEES_INVALIDES");
+  });
+});

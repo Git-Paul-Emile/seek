@@ -1,6 +1,7 @@
 import axios from "axios";
 import type { TypePieceIdentite, Locataire } from "./locataire";
 import type { Echeance } from "./bail";
+import type { UsageBien } from "@/lib/usage";
 
 const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
 
@@ -343,7 +344,7 @@ export interface BailHistorique {
     pays: string | null;
     photos: string[];
     typeLogement: { nom: string } | null;
-    typeTransaction: { nom: string; slug: string } | null;
+    usage: UsageBien | null;
   };
   stats: {
     total: number;

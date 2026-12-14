@@ -3,13 +3,13 @@ import { useNavigate } from "react-router-dom";
 import { useTypeLogements } from "@/hooks/useTypeLogements";
 import { useLieux } from "@/hooks/useRecherche";
 import { formatFcfa } from "@/lib/fcfa";
-
-export type TransactionChoice = "location" | "vente";
+import { libelleBudget, USAGE_URL, type UsageBien } from "@/lib/usage";
 
 // Paliers de budget proposés : repères de saisie, pas des statistiques.
-export const BUDGETS: Record<TransactionChoice, number[]> = {
-  location: [100_000, 200_000, 400_000, 750_000, 1_500_000],
-  vente: [25_000_000, 50_000_000, 100_000_000, 200_000_000, 500_000_000],
+export const BUDGETS: Record<UsageBien, number[]> = {
+  HABITATION: [100_000, 200_000, 400_000, 750_000, 1_500_000],
+  EVENEMENTIEL: [50_000, 100_000, 250_000, 500_000, 1_000_000],
+  VENTE: [25_000_000, 50_000_000, 100_000_000, 200_000_000, 500_000_000],
 };
 
 /** Valeurs de recherche géographique partagées par l'accueil et l'en-tête de résultats. */
@@ -38,13 +38,13 @@ export interface LieuGroup {
   villes: { nom: string; quartiers: string[] }[];
 }
 
-/** Recherche de l'accueil : Louer ou Acheter, puis quoi, où, combien. */
+/** Recherche de l'accueil : louer, organiser un événement ou acheter, puis quoi, où, combien. */
 export function useHomeSearch() {
   const navigate = useNavigate();
   const { data: typesLogement = [] } = useTypeLogements();
   const { data: lieux } = useLieux();
 
-  const [transaction, setTransaction] = useState<TransactionChoice>("location");
+  const [usage, setUsage] = useState<UsageBien>("HABITATION");
   const [typeLogement, setTypeLogement] = useState("");
   const [lieu, setLieu] = useState("");
   const [budgetMax, setBudgetMax] = useState("");
@@ -64,18 +64,22 @@ export function useHomeSearch() {
     [lieux],
   );
 
-  const budgetOptions = BUDGETS[transaction].map((value) => ({
+  const budgetOptions = BUDGETS[usage].map((value) => ({
     value: String(value),
     label: `Jusqu'à ${formatFcfa(value)}`,
   }));
 
-  const changeTransaction = (next: TransactionChoice) => {
-    setTransaction(next);
+  // Seuls les types ouverts à l'usage choisi sont proposés.
+  const typesDeLUsage = typesLogement.filter((t) => t.usages.includes(usage));
+
+  const changeUsage = (next: UsageBien) => {
+    setUsage(next);
     setBudgetMax("");
+    if (typeLogement && !typesLogement.some((t) => t.slug === typeLogement && t.usages.includes(next))) setTypeLogement("");
   };
 
   const submit = () => {
-    const params = new URLSearchParams({ typeTransaction: transaction });
+    const params = new URLSearchParams({ usage: USAGE_URL[usage] });
     if (typeLogement) params.set("typeLogement", typeLogement);
     if (lieu) {
       const selection = lireValeurLieu(lieu);
@@ -88,11 +92,11 @@ export function useHomeSearch() {
   };
 
   return {
-    transaction,
-    changeTransaction,
+    usage,
+    changeUsage,
     typeLogement,
     setTypeLogement,
-    typeOptions: typesLogement.map((t) => ({ value: t.slug, label: t.nom })),
+    typeOptions: typesDeLUsage.map((t) => ({ value: t.slug, label: t.nom })),
     lieu,
     setLieu,
     lieuGroups,
@@ -101,7 +105,7 @@ export function useHomeSearch() {
     budgetMax,
     setBudgetMax,
     budgetOptions,
-    budgetLabel: transaction === "location" ? "Budget par mois" : "Budget",
+    budgetLabel: libelleBudget(usage),
     // Villes classées par nombre de quartiers ayant des annonces publiées : les plus couvertes d'abord.
     villesCouvertes: [...lieuGroups.flatMap((group) => group.villes.map((ville) => ({ ville: ville.nom, couverture: ville.quartiers.length })))]
       .sort((a, b) => b.couverture - a.couverture)

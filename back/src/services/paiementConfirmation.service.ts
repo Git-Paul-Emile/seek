@@ -286,6 +286,53 @@ const appliquerMiseEnAvant = async (
   return null;
 };
 
+const lirePlan = (metadata: Record<string, unknown>) => {
+  const planId = typeof metadata.plan_id === "string" ? metadata.plan_id : null;
+  const planNom = typeof metadata.plan_nom === "string" ? metadata.plan_nom : null;
+  const dureeJours = Number(metadata.duree_jours);
+  const quotaAnnonces = Number(metadata.quota_annonces);
+  if (!planId || !planNom || !Number.isInteger(dureeJours) || dureeJours <= 0 || !Number.isInteger(quotaAnnonces) || quotaAnnonces <= 0) {
+    return null;
+  }
+  return { planId, planNom, dureeJours, quotaAnnonces };
+};
+
+/**
+ * Active l'abonnement payé. Le même plan acheté pendant qu'il court le prolonge ; un autre plan
+ * démarre tout de suite (le quota retenu est alors le plus élevé des abonnements en cours).
+ */
+const appliquerAbonnement = async (
+  scope: PaiementTransactionScope,
+  transaction: TransactionPaiement,
+  maintenant: Date,
+): Promise<AnomaliePaiement | null> => {
+  const plan = lirePlan(transaction.metadata);
+  if (!plan) return creerAnomalie("METADONNEES_INVALIDES", "Plan d'abonnement absent de la transaction.", maintenant);
+
+  const finEnCours = await scope.finAbonnementEnCours({ proprietaireId: transaction.proprietaireId, planId: plan.planId, date: maintenant });
+  const dateDebut = finEnCours ?? maintenant;
+  const dateFin = new Date(dateDebut.getTime() + plan.dureeJours * MS_PAR_JOUR);
+  await scope.activerAbonnement({
+    proprietaireId: transaction.proprietaireId,
+    transactionId: transaction.id,
+    planId: plan.planId,
+    planNom: plan.planNom,
+    quotaAnnonces: plan.quotaAnnonces,
+    prix: transaction.montant,
+    dateDebut,
+    dateFin,
+  });
+  await scope.creerMessageProprietaire({
+    proprietaireId: transaction.proprietaireId,
+    bailId: null,
+    bienId: null,
+    titre: "Abonnement activé",
+    corps: `Votre abonnement ${plan.planNom} est actif jusqu'au ${dateFin.toLocaleDateString("fr-FR")} : vous pouvez publier jusqu'à ${plan.quotaAnnonces} annonces.`,
+    type: "ABONNEMENT",
+  });
+  return null;
+};
+
 const prevenirActivationImpossible = async (scope: PaiementTransactionScope, transaction: TransactionPaiement, paymentId: string) => {
   await scope.creerMessageProprietaire({
     proprietaireId: transaction.proprietaireId,
@@ -329,6 +376,8 @@ const appliquerPaiementConfirme = async (
     } else if (estMiseEnAvant) {
       anomalie = await appliquerMiseEnAvant(scope, transaction, paymentId, provider, maintenant);
       if (anomalie) await prevenirActivationImpossible(scope, transaction, paymentId);
+    } else if (transaction.type === "ABONNEMENT") {
+      anomalie = await appliquerAbonnement(scope, transaction, maintenant);
     }
     if (anomalie) await scope.signalerAnomalie(transaction.id, anomalie);
     return { confirme: true, anomalie, echeancesSoldees };

@@ -62,7 +62,7 @@ beforeEach(() => {
   // Le setup global réinitialise les implémentations après chaque test : on les repose ici.
   prismaMock.$transaction.mockImplementation(async (fn: (tx: typeof prismaMock) => Promise<unknown>) => fn(prismaMock));
   prismaMock.$executeRaw.mockResolvedValue(1);
-  prismaMock.bien.findUnique.mockResolvedValue({ proprietaireId: "proprio-1", typeTransaction: null });
+  prismaMock.bien.findUnique.mockResolvedValue({ proprietaireId: "proprio-1", usage: "HABITATION" });
   prismaMock.echeancierLoyer.findFirst.mockResolvedValue(null);
   prismaMock.transaction.findFirst.mockResolvedValue(null);
   prismaMock.transaction.create.mockResolvedValue({});

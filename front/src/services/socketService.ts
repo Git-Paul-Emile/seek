@@ -1,4 +1,5 @@
 import { io, type Socket } from "socket.io-client";
+import type { UsageBien } from "@/lib/usage";
 
 // URL du serveur — même base que l'API REST
 const SOCKET_URL = (() => {
@@ -81,7 +82,7 @@ export interface PropertyAlertPayload {
   telephone: string;
   bienId: string;
   titre: string;
-  typeTransaction: string;
+  usage: UsageBien | null;
   prix: number;
   localisation: string;
 }

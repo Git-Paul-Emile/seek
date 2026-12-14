@@ -26,6 +26,7 @@ import { messageErreurApi } from "@/lib/erreurApi";
 import { cn } from "@/lib/utils";
 import { iconeEquipement } from "@/lib/iconesEquipements";
 import { CaracteristiquesGrid } from "@/components/annonce-detail/CaracteristiquesGrid";
+import { LIBELLE_USAGE } from "@/lib/usage";
 
 // Fiche complète d'une annonce pour la modération : photos et contenu à gauche, informations
 // et décision à droite (même règle que la planche 41 : note obligatoire en cas de rejet).
@@ -481,7 +482,7 @@ export default function AnnonceDetail() {
             </p>
             <dl className="mt-3 divide-y divide-filet border-t border-filet text-body-m">
               {bien.typeLogement && <Ligne libelle="Type de logement">{bien.typeLogement.nom}</Ligne>}
-              {bien.typeTransaction && <Ligne libelle="Transaction">{bien.typeTransaction.nom}</Ligne>}
+              {bien.usage && <Ligne libelle="Usage">{LIBELLE_USAGE[bien.usage]}</Ligne>}
               {bien.statutBien && <Ligne libelle="Statut du bien">{bien.statutBien.nom}</Ligne>}
               <Ligne libelle="Créée le">{dateLongue(bien.createdAt)}</Ligne>
               <Ligne libelle="Modifiée le">{dateLongue(bien.updatedAt)}</Ligne>

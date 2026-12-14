@@ -1,6 +1,6 @@
 import { Fragment } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
-import { ArrowUpRight, LogOut, UserRound } from "lucide-react";
+import { ArrowUpRight, BadgeCheck, LogOut, UserRound } from "lucide-react";
 import { Logo } from "@/components/brand/Logo";
 import { useOwnerAuth } from "@/context/OwnerAuthContext";
 import { cn } from "@/lib/utils";
@@ -88,6 +88,19 @@ export function OwnerSidebar() {
               </Fragment>
             ),
           )}
+          <li>
+            <NavLink
+              to="/owner/abonnement"
+              className={({ isActive }) => lienClass(isActive)}
+            >
+              <BadgeCheck
+                aria-hidden
+                className="size-5 shrink-0"
+                strokeWidth={1.75}
+              />
+              <span className="flex-1">Mon abonnement</span>
+            </NavLink>
+          </li>
           <li>
             <NavLink
               to="/owner/profile"

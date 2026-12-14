@@ -1,4 +1,5 @@
 import axios from "axios";
+import type { UsageBien } from "@/lib/usage";
 
 const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
 
@@ -19,6 +20,8 @@ export interface TypeLogement {
   ordre: number;
   createdAt: string;
   updatedAt: string;
+  /** Usages ouverts à ce type de bien (réglés par l'admin). */
+  usages: UsageBien[];
   count?: number; // Nombre d'annonces publiées pour ce type
 }
 
@@ -26,6 +29,7 @@ export interface CreateTypeLogementPayload {
   nom: string;
   imageFile?: File;   // Fichier uploadé depuis le device
   ordre?: number;
+  usages?: UsageBien[];
 }
 
 export interface UpdateTypeLogementPayload {
@@ -33,6 +37,7 @@ export interface UpdateTypeLogementPayload {
   imageFile?: File;   // Nouveau fichier image (optionnel)
   actif?: boolean;
   ordre?: number;
+  usages?: UsageBien[];
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -43,6 +48,7 @@ const toFormData = (payload: CreateTypeLogementPayload | UpdateTypeLogementPaylo
   if ("nom"   in payload && payload.nom   !== undefined) fd.append("nom",   payload.nom);
   if ("ordre" in payload && payload.ordre !== undefined) fd.append("ordre", String(payload.ordre));
   if ("actif" in payload && payload.actif !== undefined) fd.append("actif", String(payload.actif));
+  if ("usages" in payload && payload.usages !== undefined) fd.append("usages", payload.usages.join(","));
   if (payload.imageFile) fd.append("image", payload.imageFile);
   return fd;
 };

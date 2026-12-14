@@ -5,6 +5,7 @@ import { envoyerRappelLoyer, envoyerNotification } from "./notification.service.
 import { emitBailUpdated } from "./socket.service.js";
 import { reconcilierSessionsEnAttente } from "./paiementConfirmation.service.js";
 import { verificationService } from "./verification.service.js";
+import { remettreSallesDisponibles } from "./salle.service.js";
 
 export const initCronJobs = () => {
   // Planification quotidienne à 08:00
@@ -245,6 +246,17 @@ export const initCronJobs = () => {
       }
     } catch (err) {
       console.error("[CRON] Erreur réconciliation Didit :", err);
+      Sentry.captureException(err, { tags: { evenement: "cron" } });
+    }
+  });
+
+  // Toutes les heures : une salle réservée ou en maintenance redevient disponible le jour fixé par le propriétaire.
+  cron.schedule("20 * * * *", async () => {
+    try {
+      const remises = await remettreSallesDisponibles();
+      if (remises > 0) console.log(`[CRON] ${remises} salle(s) redevenue(s) disponible(s)`);
+    } catch (err) {
+      console.error("[CRON] Erreur remise en disponibilité des salles :", err);
       Sentry.captureException(err, { tags: { evenement: "cron" } });
     }
   });
