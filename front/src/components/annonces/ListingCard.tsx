@@ -7,7 +7,7 @@ import { useComparison } from "@/context/ComparisonContext";
 import { useFavoriToggle } from "@/hooks/useFavoriToggle";
 import { NO_BREAK_SPACE, formatFcfa, formatMontant, libelleFrequence } from "@/lib/fcfa";
 import { cn } from "@/lib/utils";
-import { LIBELLE_USAGE, type UsageBien } from "@/lib/usage";
+import type { UsageBien } from "@/lib/usage";
 
 // Carte d'annonce de la charte (planche « Carte d'annonce ») :
 // 1 photo 4:3, 2 prix en FCFA, 3 titre et quartier, 4 trois caractéristiques.
@@ -78,7 +78,6 @@ function Prix({ annonce, size }: { annonce: AnnonceCarteData; size: "md" | "lg" 
 
 function Vignette({ annonce, priority, compact }: { annonce: AnnonceCarteData; priority: boolean; compact: boolean }) {
   const photo = annonce.photos[0];
-  const transaction = annonce.usage ? LIBELLE_USAGE[annonce.usage] : null;
   return (
     <div className="relative h-full w-full overflow-hidden bg-surface">
       {photo ? (
@@ -96,11 +95,6 @@ function Vignette({ annonce, priority, compact }: { annonce: AnnonceCarteData; p
       {annonce.estMisEnAvant && (
         <span className="absolute left-2.5 top-2.5 inline-flex items-center rounded-full bg-encre px-2.5 py-1 text-caption font-semibold text-soleil">
           Premium
-        </span>
-      )}
-      {!compact && transaction && (
-        <span className="absolute bottom-2.5 left-2.5 rounded-full bg-white px-2.5 py-1 text-overline font-bold uppercase text-encre">
-          {transaction}
         </span>
       )}
       {!compact && annonce.photos.length > 1 && (
