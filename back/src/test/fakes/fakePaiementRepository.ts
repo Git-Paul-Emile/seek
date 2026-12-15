@@ -6,6 +6,7 @@ import type {
   CritereTransactionEnAttente,
   MessageInterneLocataire,
   MessageInterneProprietaire,
+  NouveauVersementLoyer,
   NouvelleTransactionPaiement,
   PaiementRepository,
   PaiementTransactionScope,
@@ -13,7 +14,7 @@ import type {
   TransactionPaiement,
 } from "../../repositories/paiement.repository.js";
 
-type EcheanceFake = { id: string; statut: string; reference: string | null };
+type EcheanceFake = { id: string; statut: string; reference: string | null; montant?: number };
 type BienFake = BienMiseEnAvant & { proprietaireId: string };
 
 /** Persistance des paiements en mémoire, fidèle aux garanties du vrai repository. */
@@ -25,6 +26,7 @@ export class FakePaiementRepository implements PaiementRepository {
   readonly messagesLocataire: MessageInterneLocataire[] = [];
   readonly activations: ActivationMiseEnAvant[] = [];
   readonly abonnements: ActivationAbonnement[] = [];
+  readonly versements: (NouveauVersementLoyer & { id: string; montant: number })[] = [];
   readonly verrous: Array<string | undefined> = [];
   /** Équivalent de la colonne transactionId : référence du paiement chez le fournisseur. */
   readonly referencesFournisseur = new Map<string, string>();
@@ -217,6 +219,13 @@ export class FakePaiementRepository implements PaiementRepository {
           throw new Error("Abonnement déjà activé pour cette transaction");
         }
         this.abonnements.push(activation);
+      },
+      creerVersementLoyer: async (versement) => {
+        if (this.versements.some((v) => v.transactionId === versement.transactionId)) return null;
+        const montant = versement.echeanceIds.reduce((somme, id) => somme + (this.echeances.get(id)?.montant ?? 50000), 0);
+        const cree = { ...versement, id: `versement-${this.versements.length + 1}`, montant };
+        this.versements.push(cree);
+        return { id: cree.id, montant };
       },
       signalerAnomalie: async (id, anomalie) => {
         const actuelle = this.transactions.get(id);

@@ -13,6 +13,7 @@ import {
   type PaymentStatus,
   type PaymentVerification,
 } from "./paymentGateway.js";
+import type { PayoutGateway, PayoutNetwork, PayoutRequest, PayoutStatus, PayoutVerification } from "./payoutGateway.js";
 
 /**
  * Adapter SasPay. Seul fichier du projet qui connaît l'API SasPay.
@@ -266,6 +267,113 @@ export const sasPayGateway: PaymentGateway = {
       type: SUCCESS_EVENTS.has(eventName) ? "PAYMENT_SUCCEEDED" : FAILURE_EVENTS.has(eventName) ? "PAYMENT_FAILED" : "IGNORED",
       // data.id est l'identifiant de la transaction SasPay, celui qu'attend GET /payments/{payment_id}/verify/.
       paymentId: asString(data.id),
+    };
+  },
+};
+
+// ─── Payouts : envoi depuis le solde marchand vers un numéro Mobile Money ─────
+// Exigences du compte : scope PAYOUT ou BOTH sur la clé, IP du serveur autorisée, payouts activés.
+
+/** Frais ajoutés au montant débité du solde marchand : le bénéficiaire reçoit le montant demandé. */
+const PAYOUT_FEE_MODE = "ADD_ON";
+const KNOWN_PAYOUT_STATUSES = new Set<PayoutStatus>(["PENDING", "SUCCESS", "FAILED"]);
+const NETWORKS_PAGE_SIZE = 100;
+
+/** Les listes arrivent soit en tableau brut, soit dans data, soit paginées dans results. */
+const readList = (payload: unknown): JsonRecord[] => {
+  const asList = (value: unknown) => (Array.isArray(value) ? value.map(asRecord).filter((v): v is JsonRecord => v !== null) : null);
+  const envelope = asRecord(payload);
+  return asList(payload) ?? asList(envelope?.data) ?? asList(asRecord(envelope?.data)?.results) ?? asList(envelope?.results) ?? [];
+};
+
+/** Appel GET qui renvoie le corps brut, pour les listes non enveloppées. */
+const getRaw = async (path: string): Promise<{ httpStatus: number; payload: unknown }> => {
+  const apiKey = requireApiKey();
+  try {
+    const response = await fetch(`${apiBaseUrlFor(apiKey)}${path}`, {
+      headers: { Authorization: `Bearer ${apiKey}` },
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    let payload: unknown = null;
+    try {
+      payload = await response.json();
+    } catch {
+      payload = null;
+    }
+    return { httpStatus: response.status, payload };
+  } catch (error) {
+    if (error instanceof AppError) throw error;
+    throw new PaymentProviderError("SASPay est temporairement indisponible.", StatusCodes.BAD_GATEWAY, "UNCERTAIN");
+  }
+};
+
+export const sasPayPayoutGateway: PayoutGateway = {
+  providerName: "SASPay",
+
+  isConfigured(): boolean {
+    return Boolean(readEnv("SASPAY_API_KEY"));
+  },
+
+  async listNetworks(country: string): Promise<PayoutNetwork[]> {
+    const pays = await getRaw("/countries/");
+    if (!isSuccess(pays.httpStatus)) throw new PaymentProviderError("SASPay n'a pas pu fournir les pays.", StatusCodes.BAD_GATEWAY, "NOT_CREATED");
+    const paysId = readList(pays.payload).find((p) => asString(p.iso_code)?.toUpperCase() === country.toUpperCase())?.id;
+    if (typeof paysId !== "string") return [];
+
+    const reseaux = await getRaw(`/networks/?page_size=${NETWORKS_PAGE_SIZE}`);
+    if (!isSuccess(reseaux.httpStatus)) throw new PaymentProviderError("SASPay n'a pas pu fournir les réseaux.", StatusCodes.BAD_GATEWAY, "NOT_CREATED");
+    return readList(reseaux.payload)
+      .filter((r) => r.country === paysId && r.is_active !== false)
+      .map((r) => ({ code: asString(r.code), name: asString(r.name) }))
+      .filter((r): r is PayoutNetwork => r.code !== null && r.name !== null);
+  },
+
+  async initiatePayout(request: PayoutRequest): Promise<{ payoutId: string }> {
+    const [firstName, ...lastName] = request.recipient.name.trim().split(/\s+/);
+    const body = JSON.stringify({
+      amount: amountAsDecimal(request.amount),
+      currency: request.currency,
+      country: request.country,
+      method: request.network,
+      recipient: { msisdn: request.msisdn },
+      customer: {
+        ...(firstName ? { first_name: firstName } : {}),
+        ...(lastName.length > 0 ? { last_name: lastName.join(" ") } : {}),
+        ...(request.recipient.phone ? { phone: request.recipient.phone } : {}),
+        ...(request.recipient.email ? { email: request.recipient.email } : {}),
+      },
+      description: request.description,
+      fee_charge_mode: PAYOUT_FEE_MODE,
+      metadata: { seek_versement_id: request.internalId },
+    });
+    const response = await callSasPay("/payouts/initialize/", {
+      method: "POST",
+      body,
+      headers: { "Idempotency-Key": request.idempotencyKey },
+    });
+    const { httpStatus, data } = response;
+    if (isExplicitRejection(httpStatus)) throw rejectedByProvider(response);
+    const payoutId = asString(data?.id);
+    if (!isSuccess(httpStatus) || !payoutId) throw uncertainProviderFailure(response);
+    return { payoutId };
+  },
+
+  async verifyPayout(payoutId: string): Promise<PayoutVerification> {
+    const response = await callSasPay(`/payouts/${encodeURIComponent(payoutId)}/verify/`, { method: "GET" });
+    const { httpStatus, data } = response;
+    if (httpStatus === StatusCodes.NOT_FOUND) {
+      return { status: "NOT_FOUND", currency: null, requestedAmount: null, debitedAmount: null, netAmount: null, feeChargeMode: null };
+    }
+    if (isExplicitRejection(httpStatus)) throw rejectedByProvider(response);
+    if (!isSuccess(httpStatus) || !data) throw uncertainProviderFailure(response);
+    const status = asString(data.status) as PayoutStatus | null;
+    return {
+      status: status && KNOWN_PAYOUT_STATUSES.has(status) ? status : "UNKNOWN",
+      currency: asString(data.currency),
+      requestedAmount: asString(data.requested_amount),
+      debitedAmount: asString(data.debited_amount),
+      netAmount: asString(data.net_amount),
+      feeChargeMode: asString(data.fee_charge_mode),
     };
   },
 };

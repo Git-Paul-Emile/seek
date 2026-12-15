@@ -10,6 +10,7 @@ import {
 } from '../../src/generated/prisma/enums.js';
 import type { Seeder } from './seeder.interface.js';
 import { pick, randomInt, randomBool, faker } from './utils/random.js';
+import { genererContenuContrat } from '../../src/services/contratModele.js';
 
 const TARGET_COUNT = 5;
 const STATUTS_PONDERES: readonly StatutBail[] = [
@@ -57,7 +58,6 @@ export class BailLocationSeeder implements Seeder {
         locataire: { where: { statut: StatutLocataire.ACTIF } },
       },
     });
-    const modelesContrat = await prisma.modeleContrat.findMany();
 
     const eligibles = proprietaires.filter((p) => p.biens.length > 0 && p.locataire.length > 0);
     if (eligibles.length === 0) {
@@ -108,20 +108,22 @@ export class BailLocationSeeder implements Seeder {
         },
       });
 
-      // Contrat associé
-      const modele =
-        modelesContrat.find((m) => m.typeBail === typeBail) ?? modelesContrat.find((m) => m.typeBail === null);
-      if (modele) {
-        await prisma.contrat.create({
-          data: {
-            bailId: bail.id,
-            modeleId: modele.id,
-            titre: modele.titre,
-            contenu: modele.contenu,
-            statut: estTermine ? StatutContrat.ARCHIVE : StatutContrat.ACTIF,
-          },
-        });
-      }
+      // Contrat associé, sur le modèle SVG du type de bail (comme la génération réelle)
+      const { titre, contenu } = genererContenuContrat({
+        bail: { typeBail, dateDebutBail, dateFinBail, montantLoyer, montantCaution, frequencePaiement: 'mensuel' },
+        locataire,
+        proprietaire,
+        bien,
+        dateSignature: dateDebutBail,
+      });
+      await prisma.contrat.create({
+        data: {
+          bailId: bail.id,
+          titre,
+          contenu,
+          statut: estTermine ? StatutContrat.ARCHIVE : StatutContrat.ACTIF,
+        },
+      });
 
       // Dépôt de caution
       if (cautionVersee) {

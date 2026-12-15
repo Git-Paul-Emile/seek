@@ -1,7 +1,5 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Download, Loader2 } from "lucide-react";
-import jsPDF from "jspdf";
-import html2canvas from "html2canvas";
 import { toast } from "sonner";
 import type { ContratLocataireData } from "@/api/locataireAuth";
 import { SheetDialog } from "@/components/ui/SheetDialog";
@@ -13,10 +11,9 @@ import { formatDateLongue } from "@/lib/dates";
 import { useMettreEnPreavisLocataire, useResilierBailLocataire } from "@/hooks/useBail";
 import { useSupprimerCompteLocataire } from "@/hooks/useLocataireEcheancier";
 import { DUREE_PREAVIS_MOIS } from "./preavis";
+import { useDocumentContrat } from "@/components/contrat/useDocumentContrat";
 
 // Fenêtres d'action du locataire sur son bail et son compte.
-
-const PDF_ECHELLE = 2;
 
 // ─── Contrat ──────────────────────────────────────────────────────────────────
 
@@ -28,25 +25,13 @@ interface ContratDialogProps {
 }
 
 export function ContratDialog({ open, onOpenChange, contrat, isLoading }: ContratDialogProps) {
-  const pdfRef = useRef<HTMLDivElement>(null);
   const titre = contrat?.contrat?.titre ?? "Contrat de bail";
+  const documentContrat = useDocumentContrat(contrat?.contrat?.contenu, titre);
 
   const telechargerPdf = async () => {
-    const element = pdfRef.current;
-    if (!element) return;
     try {
       toast.loading("Préparation du PDF…", { id: "pdf" });
-      const canvas = await html2canvas(element, { scale: PDF_ECHELLE, useCORS: true });
-      const pdf = new jsPDF("p", "mm", "a4");
-      const largeurPage = pdf.internal.pageSize.getWidth();
-      const hauteurPage = pdf.internal.pageSize.getHeight();
-      const hauteurImage = (canvas.height * largeurPage) / canvas.width;
-      const image = canvas.toDataURL("image/png");
-      for (let y = 0; y < hauteurImage; y += hauteurPage) {
-        if (y > 0) pdf.addPage();
-        pdf.addImage(image, "PNG", 0, -y, largeurPage, hauteurImage);
-      }
-      pdf.save(`${titre.replace(/\s+/g, "_")}.pdf`);
+      await documentContrat.telechargerPdf();
       toast.success("PDF téléchargé", { id: "pdf" });
     } catch {
       toast.error("Le PDF n'a pas pu être créé. Réessayez.", { id: "pdf" });
@@ -79,14 +64,7 @@ export function ContratDialog({ open, onOpenChange, contrat, isLoading }: Contra
               Télécharger le PDF
             </Button>
           </div>
-          <div className="overflow-x-auto rounded-card border border-filet">
-            <div ref={pdfRef} className="min-w-[700px] bg-white p-8">
-              <div
-                className="prose prose-sm max-w-none break-words"
-                dangerouslySetInnerHTML={{ __html: contrat.contrat.contenu }}
-              />
-            </div>
-          </div>
+          {documentContrat.apercu}
         </>
       )}
     </SheetDialog>

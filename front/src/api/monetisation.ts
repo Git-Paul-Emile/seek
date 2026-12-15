@@ -15,6 +15,8 @@ export interface ConfigMonetisation {
   abonnementsActifs: boolean;
   /** Annonces actives (en attente ou publiées) permises sans abonnement. */
   quotaAnnoncesGratuites: number;
+  /** Coupé, les loyers encaissés restent « à verser » : aucun envoi vers les propriétaires. */
+  versementsAutomatiques: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -27,7 +29,7 @@ export const getConfigApi = async (): Promise<ConfigMonetisation> => {
 };
 
 export const updateConfigApi = async (
-  data: Pick<ConfigMonetisation, "miseEnAvantActive" | "abonnementsActifs" | "quotaAnnoncesGratuites">,
+  data: Pick<ConfigMonetisation, "miseEnAvantActive" | "abonnementsActifs" | "quotaAnnoncesGratuites" | "versementsAutomatiques">,
 ): Promise<ConfigMonetisation> => {
   const res = await api.put("/admin/config", data);
   return res.data.data;

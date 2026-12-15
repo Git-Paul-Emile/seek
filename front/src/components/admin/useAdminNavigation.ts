@@ -14,6 +14,7 @@ import {
   Megaphone,
   Ban,
   Receipt,
+  Send,
   Users,
   Building2,
   type LucideIcon,
@@ -109,6 +110,7 @@ export function useAdminNavigation() {
       titre: "Finances",
       liens: [
         { to: "/admin/transactions", label: "Transactions", icon: CreditCard },
+        { to: "/admin/versements", label: "Versements des loyers", shortLabel: "Versements", icon: Send },
         {
           to: "/admin/premium/formules",
           label: "Promotions et Premium",

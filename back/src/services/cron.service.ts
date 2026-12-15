@@ -7,6 +7,7 @@ import { reconcilierSessionsEnAttente } from "./paiementConfirmation.service.js"
 import { verificationService } from "./verification.service.js";
 import { remettreSallesDisponibles } from "./salle.service.js";
 import { traiterEcheancesCharges } from "./chargeRappel.service.js";
+import { traiterVersementsEnAttente } from "./versementLoyer.service.js";
 
 export const initCronJobs = () => {
   // Planification quotidienne à 08:00
@@ -269,6 +270,17 @@ export const initCronJobs = () => {
       if (avancees + rappels > 0) console.log(`[CRON] Charges : ${avancees} échéance(s) avancée(s), ${rappels} rappel(s) envoyé(s)`);
     } catch (err) {
       console.error("[CRON] Erreur échéances des charges :", err);
+      Sentry.captureException(err, { tags: { evenement: "cron" } });
+    }
+  });
+
+  // Toutes les 5 minutes : versements des loyers dus envoyés, versements en cours vérifiés (webhooks perdus).
+  cron.schedule("*/5 * * * *", async () => {
+    try {
+      const { envoyes, verifies } = await traiterVersementsEnAttente();
+      if (envoyes + verifies > 0) console.log(`[CRON] Versements : ${envoyes} envoyé(s), ${verifies} vérifié(s)`);
+    } catch (err) {
+      console.error("[CRON] Erreur versements des loyers :", err);
       Sentry.captureException(err, { tags: { evenement: "cron" } });
     }
   });

@@ -19,12 +19,14 @@ export default function ConfigMonetisationPage() {
   const [miseEnAvantActive, setMiseEnAvantActive] = useState(false);
   const [abonnementsActifs, setAbonnementsActifs] = useState(false);
   const [quotaGratuit, setQuotaGratuit] = useState("3");
+  const [versementsAutomatiques, setVersementsAutomatiques] = useState(false);
 
   useEffect(() => {
     if (!config) return;
     setMiseEnAvantActive(config.miseEnAvantActive);
     setAbonnementsActifs(config.abonnementsActifs);
     setQuotaGratuit(String(config.quotaAnnoncesGratuites));
+    setVersementsAutomatiques(config.versementsAutomatiques);
   }, [config]);
 
   const quota = Number(quotaGratuit);
@@ -32,7 +34,7 @@ export default function ConfigMonetisationPage() {
 
   const enregistrer = () =>
     updateConfig.mutate(
-      { miseEnAvantActive, abonnementsActifs, quotaAnnoncesGratuites: quota },
+      { miseEnAvantActive, abonnementsActifs, quotaAnnoncesGratuites: quota, versementsAutomatiques },
       {
         onSuccess: () => toast.success("Configuration enregistrée"),
         onError: (error) => toast.error(messageErreurApi(error, "La configuration n'a pas pu être enregistrée. Réessayez.")),
@@ -77,6 +79,17 @@ export default function ConfigMonetisationPage() {
               <Link to="/admin/monetisation/plans" className="font-semibold text-baobab hover:underline">Gérer les plans d'abonnement</Link>
               {" · "}
               <Link to="/admin/monetisation/abonnements" className="font-semibold text-baobab hover:underline">Voir les abonnements</Link>
+            </p>
+          </div>
+          <div className="mt-6 border-t border-filet pt-4">
+            <Switch label="Versements automatiques des loyers" checked={versementsAutomatiques} onChange={setVersementsAutomatiques} className="font-semibold" />
+            <p className="text-body-m text-texte2">
+              Activé, chaque loyer payé en ligne est envoyé au propriétaire sur son numéro Mobile Money vérifié, frais d'envoi payés
+              par Seek. Désactivé, les loyers encaissés restent « à verser » et partent dès la réactivation. N'activez qu'une fois
+              les versements ouverts sur le compte SASPay.
+            </p>
+            <p className="mt-3 text-body-m">
+              <Link to="/admin/versements" className="font-semibold text-baobab hover:underline">Suivre les versements</Link>
             </p>
           </div>
           <div className="mt-6 grid sm:justify-end">

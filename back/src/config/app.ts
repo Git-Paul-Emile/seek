@@ -44,6 +44,7 @@ import monetisationRouter from "../routes/monetisation.routes.js";
 import salleRouter from "../routes/salle.routes.js";
 import abonnementRouter from "../routes/abonnement.routes.js";
 import chargeRouter from "../routes/charge.routes.js";
+import versementRouter from "../routes/versement.routes.js";
 import ownerBailRouter from "../routes/ownerBail.routes.js";
 import signalementRouter from "../routes/signalement.routes.js";
 import configSiteRouter from "../routes/configSite.routes.js";
@@ -254,6 +255,9 @@ app.use('/api/abonnements', abonnementRouter);
 
 // Charges de la plateforme (administration)
 app.use('/api/charges', chargeRouter);
+
+// Versement des loyers aux propriétaires
+app.use('/api/versements', versementRouter);
 
 // Configuration globale du site (Footer, Contact)
 app.use('/api/config-site', configSiteRouter);

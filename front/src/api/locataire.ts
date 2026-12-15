@@ -43,6 +43,7 @@ export interface BailResume {
   };
   locataireId: string;
   typeBail?: string | null;
+  frequencePaiement?: string | null;
   contrat?: { id: string; statut: string } | null;
 }
 

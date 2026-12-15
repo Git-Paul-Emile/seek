@@ -7,88 +7,7 @@ import { sendMail } from "../utils/mailer.js";
 import { envoyerNotification } from "./notification.service.js";
 import * as LocataireService from "./locataire.service.js";
 import * as BailService from "./bail.service.js";
-
-// ─── Substitution de variables ────────────────────────────────────────────────
-
-const formatDate = (d: Date | null | undefined) => {
-  if (!d) return "";
-  return new Intl.DateTimeFormat("fr-SN", { day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date(d));
-};
-
-const formatMontant = (n: number | null | undefined) => {
-  if (n == null) return "";
-  return new Intl.NumberFormat("fr-SN").format(n) + " FCFA";
-};
-
-const formatDuree = (debut: Date, fin: Date | null | undefined): string => {
-  if (!fin) return "indéterminée";
-  const d = new Date(debut);
-  const f = new Date(fin);
-  const totalMonths =
-    (f.getFullYear() - d.getFullYear()) * 12 + (f.getMonth() - d.getMonth());
-  if (totalMonths <= 0) return "";
-  if (totalMonths < 12) return `${totalMonths} mois`;
-  const years = Math.floor(totalMonths / 12);
-  const rem = totalMonths % 12;
-  if (rem === 0) return `${years} an${years > 1 ? "s" : ""}`;
-  return `${years} an${years > 1 ? "s" : ""} et ${rem} mois`;
-};
-
-interface ContratData {
-  bail: {
-    typeBail?: string | null;
-    dateDebutBail: Date;
-    dateFinBail?: Date | null;
-    montantLoyer: number;
-    montantCaution?: number | null;
-    frequencePaiement?: string | null;
-    jourLimitePaiement?: number | null;
-  };
-  locataire: {
-    nom: string;
-    prenom: string;
-    situationProfessionnelle?: string | null;
-  };
-  proprietaire: {
-    nom: string;
-    prenom: string;
-  };
-  bien: {
-    titre?: string | null;
-    region?: string | null;
-    ville?: string | null;
-    quartier?: string | null;
-    adresse?: string | null;
-  };
-}
-
-export const substituerVariables = (contenu: string, data: ContratData): string => {
-  const { bail, locataire, proprietaire, bien } = data;
-  const adresseBien = [bien.adresse, bien.quartier, bien.ville].filter(Boolean).join(", ") || "";
-
-  const vars: Record<string, string> = {
-    nom_bailleur:          proprietaire.nom,
-    prenom_bailleur:       proprietaire.prenom,
-    nom_locataire:         locataire.nom,
-    prenom_locataire:      locataire.prenom,
-    profession_locataire:    locataire.situationProfessionnelle || "",
-    adresse_bien:            adresseBien,
-    ville:                   bien.region || bien.ville || "",
-    region:                  bien.region || bien.ville || "",
-    quartier:                bien.quartier || "",
-    loyer:                   formatMontant(bail.montantLoyer),
-    caution:                 formatMontant(bail.montantCaution),
-    date_debut:              formatDate(bail.dateDebutBail),
-    date_fin:                formatDate(bail.dateFinBail),
-    duree:                   formatDuree(bail.dateDebutBail, bail.dateFinBail),
-    type_bail:               bail.typeBail || "",
-    frequence_paiement:      bail.frequencePaiement || "mensuel",
-    jour_limite_paiement:    bail.jourLimitePaiement != null ? `le ${bail.jourLimitePaiement} de chaque mois` : "",
-    date_signature:          formatDate(new Date()),
-  };
-
-  return contenu.replace(/\{\{(\w+)\}\}/g, (_, key) => vars[key] ?? `{{${key}}}`);
-};
+import { genererContenuContrat } from "./contratModele.js";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -134,26 +53,6 @@ const getBailWithRelations = async (bailId: string, bienId: string) => {
   return bail;
 };
 
-/** Cherche le modèle le mieux adapté au type de bail :
- *  1. correspondance exacte sur typeBail
- *  2. modèle générique (typeBail = null)
- */
-const findModele = async (typeBail?: string | null) => {
-  if (typeBail) {
-    const exact = await prisma.modeleContrat.findFirst({
-      where: { typeBail, actif: true },
-      orderBy: [{ ordre: "asc" }],
-    });
-    if (exact) return exact;
-  }
-  // Fallback: modèle générique
-  const generic = await prisma.modeleContrat.findFirst({
-    where: { typeBail: null, actif: true },
-    orderBy: [{ ordre: "asc" }],
-  });
-  return generic;
-};
-
 // ─── Service functions ────────────────────────────────────────────────────────
 
 export const getContrat = async (bienId: string, bailId: string, proprietaireId: string) => {
@@ -181,38 +80,25 @@ export const genererContrat = async (
     await ContratRepo.remove(existing.id);
   }
 
-  const modele = await findModele(bail.typeBail);
-  if (!modele)
-    throw new AppError(
-      "Aucun modèle de contrat disponible. Contactez l'administrateur.",
-      StatusCodes.NOT_FOUND
-    );
-
   const proprietaire = await prisma.proprietaire.findUnique({
     where: { id: proprietaireId },
     select: { nom: true, prenom: true },
   });
   if (!proprietaire) throw new AppError("Propriétaire introuvable", StatusCodes.NOT_FOUND);
 
-  const contenu = substituerVariables(modele.contenu, {
-    bail: {
-      typeBail:             bail.typeBail,
-      dateDebutBail:        bail.dateDebutBail,
-      dateFinBail:          bail.dateFinBail,
-      montantLoyer:         bail.montantLoyer,
-      montantCaution:       bail.montantCaution,
-      frequencePaiement:    bail.frequencePaiement,
-      jourLimitePaiement:   bail.jourLimitePaiement,
-    },
+  // Modèle SVG choisi selon le type de bail, valeurs figées à la génération.
+  const { titre, contenu } = genererContenuContrat({
+    bail,
     locataire: bail.locataire,
     proprietaire,
     bien,
+    dateSignature: new Date(),
   });
 
   return ContratRepo.create({
     bailId,
-    modeleId: modele.id,
-    titre: modele.titre,
+    modeleId: null,
+    titre,
     contenu,
   });
 
@@ -339,15 +225,13 @@ export const envoyerContrat = async (
               <p>Bonjour <strong>${bail.locataire.prenom} ${bail.locataire.nom}</strong>,</p>
               <p>
                ${proprietaire ? `${proprietaire.prenom} ${proprietaire.nom}` : "Votre propriétaire"}
-                vous a transmis votre contrat de bail. Veuillez en prendre connaissance ci-dessous.
+                vous a transmis votre contrat de bail. Vous pouvez le lire et le télécharger en PDF depuis votre espace locataire.
               </p>
               <p>
                 <a href="${dashboardLink}" style="background:#D4A843;color:#0C1A35;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:700;display:inline-block">
                   Ouvrir mon espace locataire
                 </a>
               </p>
-              <hr style="border:none;border-top:1px solid #e5e7eb;margin:24px 0;" />
-              ${contrat.contenu}
               <hr style="border:none;border-top:1px solid #e5e7eb;margin:24px 0;" />
               <p style="color:#6b7280; font-size:12px;">
                 Ce contrat a été généré via la plateforme Seek Immobilier.

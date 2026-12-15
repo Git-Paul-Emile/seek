@@ -11,6 +11,7 @@ import { emitBadgeUpdate, emitBailUpdated, emitTransactionStatus } from "./socke
 import { MAX_PLACES_MISE_EN_AVANT } from "../types/premium.types.js";
 import { signalerAlerte, signalerErreur } from "../utils/monitoring.js";
 import { genererQuittanceInterne } from "./quittance.service.js";
+import { envoyerVersement } from "./versementLoyer.service.js";
 
 /**
  * Confirmation des paiements en ligne, par webhook ou par réconciliation périodique.
@@ -54,6 +55,8 @@ export interface DependancesConfirmationPaiement {
   notifierStatut: (transaction: TransactionPaiement, statut: StatutNotifie) => void;
   /** Génère la quittance d'une échéance soldée (hors transaction base : la génération peut être longue). */
   genererQuittance: (echeanceId: string) => Promise<void>;
+  /** Lance tout de suite le versement au propriétaire ; la tâche planifiée le reprend s'il échoue. */
+  declencherVersement: (versementId: string) => Promise<void>;
 }
 
 /** Erreur transitoire : le webhook doit répondre non-2xx pour que le fournisseur le renvoie plus tard. */
@@ -87,6 +90,9 @@ const dependancesParDefaut = (): DependancesConfirmationPaiement => ({
   maintenant: () => new Date(),
   notifierStatut: notifierParDefaut,
   genererQuittance: genererQuittanceInterne,
+  declencherVersement: async (versementId) => {
+    await envoyerVersement(versementId);
+  },
 });
 
 const journaliser = (niveau: "warn" | "error", evenement: string, contexte: Record<string, unknown>): void => {
@@ -176,10 +182,10 @@ const appliquerLoyer = async (
   paymentId: string,
   provider: string,
   maintenant: Date,
-): Promise<{ anomalie: AnomaliePaiement | null; echeancesSoldees: string[] }> => {
+): Promise<{ anomalie: AnomaliePaiement | null; echeancesSoldees: string[]; versementId: string | null }> => {
   const echeanceIds = lireEcheancesPayees(transaction);
   if (echeanceIds.length === 0) {
-    return { anomalie: creerAnomalie("METADONNEES_INVALIDES", "Paiement de loyer sans échéance associée.", maintenant), echeancesSoldees: [] };
+    return { anomalie: creerAnomalie("METADONNEES_INVALIDES", "Paiement de loyer sans échéance associée.", maintenant), echeancesSoldees: [], versementId: null };
   }
 
   const echeancesSoldees: string[] = [];
@@ -189,13 +195,24 @@ const appliquerLoyer = async (
   const misesAJour = echeancesSoldees.length;
   const dejaReglees = echeanceIds.length - misesAJour;
 
+  // Seek encaisse le loyer puis le reverse : seules les échéances soldées par ce paiement sont dues au propriétaire.
+  let versementId: string | null = null;
   if (misesAJour > 0) {
+    const versement = await scope.creerVersementLoyer({
+      transactionId: transaction.id,
+      proprietaireId: transaction.proprietaireId,
+      bailId: transaction.bailId,
+      bienId: transaction.bienId,
+      echeanceIds: echeancesSoldees,
+      devise: transaction.devise,
+    });
+    versementId = versement?.id ?? null;
     await scope.creerMessageProprietaire({
       proprietaireId: transaction.proprietaireId,
       bailId: transaction.bailId,
       bienId: transaction.bienId,
       titre: "Loyer payé en ligne",
-      corps: `Votre locataire a payé en ligne ${misesAJour > 1 ? `${misesAJour} loyers` : "son loyer"}. Le paiement a été vérifié par ${provider} : ${misesAJour > 1 ? "les échéances sont soldées" : "l'échéance est soldée"}.`,
+      corps: `Votre locataire a payé en ligne ${misesAJour > 1 ? `${misesAJour} loyers` : "son loyer"}. Le paiement a été vérifié par ${provider} : ${misesAJour > 1 ? "les échéances sont soldées" : "l'échéance est soldée"}. Seek vous verse ce montant sur votre numéro Mobile Money de réception des loyers.`,
       type: TYPE_MESSAGE_LOYER,
     });
     if (transaction.locataireId) {
@@ -209,7 +226,7 @@ const appliquerLoyer = async (
       });
     }
   }
-  if (dejaReglees === 0) return { anomalie: null, echeancesSoldees };
+  if (dejaReglees === 0) return { anomalie: null, echeancesSoldees, versementId };
 
   const anomalie = creerAnomalie(
     "ECHEANCE_DEJA_SOLDEE",
@@ -221,7 +238,7 @@ const appliquerLoyer = async (
     bailId: transaction.bailId,
     bienId: transaction.bienId,
     titre: "Paiement en double pour une échéance",
-    corps: `Votre locataire a payé en ligne ${accorderMois(dejaReglees)} déjà réglée(s) ou déclarée(s) (référence ${paymentId}). Ce paiement en double doit lui être remboursé.`,
+    corps: `Votre locataire a payé en ligne ${accorderMois(dejaReglees)} déjà réglée(s) ou déclarée(s) (référence ${paymentId}). Ce paiement en double ne vous est pas versé : l'équipe Seek s'occupe de le rembourser au locataire.`,
     type: TYPE_MESSAGE_ANOMALIE,
   });
   if (transaction.locataireId) {
@@ -230,11 +247,11 @@ const appliquerLoyer = async (
       bailId: transaction.bailId,
       bienId: transaction.bienId,
       titre: "Paiement en double pour une échéance",
-      corps: `Votre paiement en ligne (référence ${paymentId}) couvre ${accorderMois(dejaReglees)} déjà réglée(s) ou déclarée(s). Votre propriétaire a été prévenu pour le remboursement.`,
+      corps: `Votre paiement en ligne (référence ${paymentId}) couvre ${accorderMois(dejaReglees)} déjà réglée(s) ou déclarée(s). L'équipe Seek a été prévenue et s'occupe du remboursement.`,
       type: TYPE_MESSAGE_ANOMALIE,
     });
   }
-  return { anomalie, echeancesSoldees };
+  return { anomalie, echeancesSoldees, versementId };
 };
 
 const lireFormule = (metadata: Record<string, unknown>) => {
@@ -349,7 +366,7 @@ const appliquerPaiementConfirme = async (
   paymentId: string,
   verification: PaymentVerification,
   deps: DependancesConfirmationPaiement,
-): Promise<{ confirme: boolean; anomalie: AnomaliePaiement | null; echeancesSoldees: string[] }> => {
+): Promise<{ confirme: boolean; anomalie: AnomaliePaiement | null; echeancesSoldees: string[]; versementId: string | null }> => {
   const provider = deps.gateway.providerName;
   const estMiseEnAvant = TYPES_MISE_EN_AVANT.has(transaction.type);
 
@@ -367,12 +384,13 @@ const appliquerPaiementConfirme = async (
         paiement_montant_debite: verification.chargedAmount,
       },
     });
-    if (!confirme) return { confirme: false, anomalie: null, echeancesSoldees: [] };
+    if (!confirme) return { confirme: false, anomalie: null, echeancesSoldees: [], versementId: null };
 
     let anomalie: AnomaliePaiement | null = null;
     let echeancesSoldees: string[] = [];
+    let versementId: string | null = null;
     if (transaction.type === "PAIEMENT_LOYER") {
-      ({ anomalie, echeancesSoldees } = await appliquerLoyer(scope, transaction, paymentId, provider, maintenant));
+      ({ anomalie, echeancesSoldees, versementId } = await appliquerLoyer(scope, transaction, paymentId, provider, maintenant));
     } else if (estMiseEnAvant) {
       anomalie = await appliquerMiseEnAvant(scope, transaction, paymentId, provider, maintenant);
       if (anomalie) await prevenirActivationImpossible(scope, transaction, paymentId);
@@ -380,7 +398,7 @@ const appliquerPaiementConfirme = async (
       anomalie = await appliquerAbonnement(scope, transaction, maintenant);
     }
     if (anomalie) await scope.signalerAnomalie(transaction.id, anomalie);
-    return { confirme: true, anomalie, echeancesSoldees };
+    return { confirme: true, anomalie, echeancesSoldees, versementId };
   }, estMiseEnAvant ? VERROU_PLACES_MISE_EN_AVANT : undefined);
 };
 
@@ -419,6 +437,11 @@ const confirmerPaiement = async (transaction: TransactionPaiement, paymentId: st
   // Après la transaction base : une quittance qui échoue ne doit pas annuler le paiement, elle reste regénérable.
   for (const echeanceId of resultat.echeancesSoldees) {
     await deps.genererQuittance(echeanceId).catch((error: unknown) => signalerErreur(error, "paiement.quittance_echec", { echeanceId }));
+  }
+  // Après la transaction base : un envoi qui échoue ne remet pas en cause le loyer, la tâche planifiée le relance.
+  if (resultat.versementId) {
+    const versementId = resultat.versementId;
+    await deps.declencherVersement(versementId).catch((error: unknown) => signalerErreur(error, "versement.declenchement_echec", { versementId }));
   }
   return true;
 };

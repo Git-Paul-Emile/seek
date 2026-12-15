@@ -236,6 +236,7 @@ export default function PaiementsPage() {
       note: ech.note ?? undefined,
       montantLoyer: ech.montant,
       statut: ech.statut,
+      frequence: effectiveBail.frequencePaiement,
       bienTitre: bien.titre ?? undefined,
       bienAdresse: [bien.adresse, bien.quartier].filter(Boolean).join(", ") || undefined,
       bienVille: bien.ville ?? undefined,
@@ -249,7 +250,7 @@ export default function PaiementsPage() {
 
   const handleOpen = async (ech: Echeance) => {
     const data = await buildQuittanceData(ech);
-    if (data) openQuittancePDF(data);
+    if (data) await openQuittancePDF(data).catch(() => toast.error("La quittance n'a pas pu être créée. Réessayez."));
   };
 
   const handleDownload = async (ech: Echeance) => {
@@ -263,7 +264,7 @@ export default function PaiementsPage() {
     } catch {
       // fallback sur l'ID local si l'API échoue
     }
-    generateQuittancePDF({
+    await generateQuittancePDF({
       numero: quittanceNumero,
       dateGeneration,
       dateEcheance: ech.dateEcheance,
@@ -273,6 +274,7 @@ export default function PaiementsPage() {
       note: ech.note ?? undefined,
       montantLoyer: ech.montant,
       statut: ech.statut,
+      frequence: effectiveBail.frequencePaiement,
       bienTitre: bien.titre ?? undefined,
       bienAdresse:
         [bien.adresse, bien.quartier].filter(Boolean).join(", ") || undefined,
@@ -282,7 +284,7 @@ export default function PaiementsPage() {
       proprietaireTelephone: owner.telephone,
       locataireNom: `${effectiveBail.locataire.prenom} ${effectiveBail.locataire.nom}`,
       locataireTelephone: effectiveBail.locataire.telephone,
-    });
+    }).catch(() => toast.error("La quittance n'a pas pu être créée. Réessayez."));
   };
 
   const handleDownloadAll = async () => {
@@ -310,6 +312,7 @@ export default function PaiementsPage() {
             note: ech.note ?? undefined,
             montantLoyer: ech.montant,
             statut: ech.statut,
+            frequence: effectiveBail.frequencePaiement,
             bienTitre: bien.titre ?? undefined,
             bienAdresse: [bien.adresse, bien.quartier].filter(Boolean).join(", ") || undefined,
             bienVille: bien.ville ?? undefined,

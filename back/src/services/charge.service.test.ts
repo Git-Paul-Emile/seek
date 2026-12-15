@@ -12,6 +12,8 @@ const prismaMock = vi.hoisted(() => {
 });
 
 vi.mock("../config/database.js", () => ({ prisma: prismaMock }));
+const fraisMock = vi.hoisted(() => ({ getFraisVersements: vi.fn() }));
+vi.mock("./versementLoyer.service.js", () => fraisMock);
 vi.mock("../utils/fuseauHoraire.js", async (original) => ({
   ...(await original<typeof import("../utils/fuseauHoraire.js")>()),
   jourLocal: () => "2026-12-14",
@@ -42,6 +44,7 @@ const charge = (partiel: Record<string, unknown> = {}) => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
+  fraisMock.getFraisVersements.mockResolvedValue({ moisEnCours: 0, anneeEnCours: 0, estimationMensuelle: 0 });
   prismaMock.$transaction.mockImplementation((fn: (tx: typeof prismaMock) => unknown) => fn(prismaMock));
 });
 
@@ -105,5 +108,23 @@ describe("supprimerCategorie", () => {
     prismaMock.categorieCharge.findUnique.mockResolvedValue({ id: "cat", _count: { charges: 2 } });
     await expect(supprimerCategorie("cat")).rejects.toMatchObject({ statusCode: 409 });
     expect(prismaMock.categorieCharge.delete).not.toHaveBeenCalled();
+  });
+});
+
+describe("frais de versement des loyers", () => {
+  it("ajoute leur estimation mensuelle aux totaux et à la répartition, et donne leurs montants réels à part", async () => {
+    prismaMock.charge.findMany.mockResolvedValue([charge({ montant: 15_000 })]);
+    fraisMock.getFraisVersements.mockResolvedValue({ moisEnCours: 1_200, anneeEnCours: 9_000, estimationMensuelle: 3_000 });
+
+    const resume = await getResumeCharges();
+
+    expect(resume.totauxEstimes.MOIS).toBe(18_000);
+    expect(resume.totauxEstimes.ANNEE).toBe(216_000);
+    expect(resume.servicesActifs).toBe(1);
+    expect(resume.repartition.map((r) => [r.categorie.nom, r.mensuel])).toEqual([
+      ["Hébergement", 15_000],
+      ["Frais de versement des loyers", 3_000],
+    ]);
+    expect(resume.fraisVersements).toEqual({ moisEnCours: 1_200, anneeEnCours: 9_000, estimationMensuelle: 3_000 });
   });
 });

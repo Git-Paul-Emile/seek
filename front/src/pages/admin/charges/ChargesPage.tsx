@@ -63,6 +63,11 @@ function TotauxCollectifs() {
         Dépenses ponctuelles (montants réels saisis) : <strong className="text-encre">{formatFcfa(data.ponctuelles.moisEnCours)}</strong> ce mois-ci,{" "}
         <strong className="text-encre">{formatFcfa(data.ponctuelles.anneeEnCours)}</strong> cette année. Elles ne sont pas comptées dans les totaux ci-dessus.
       </p>
+      <p className="mt-2 text-body-m text-texte2">
+        Frais de versement des loyers payés par Seek (montants réels) : <strong className="text-encre">{formatFcfa(data.fraisVersements.moisEnCours)}</strong> ce mois-ci,{" "}
+        <strong className="text-encre">{formatFcfa(data.fraisVersements.anneeEnCours)}</strong> cette année. Leur estimation,{" "}
+        {formatFcfa(data.fraisVersements.estimationMensuelle)} par mois (moyenne des 90 derniers jours), est comprise dans les totaux.
+      </p>
     </SectionAdmin>
   );
 }

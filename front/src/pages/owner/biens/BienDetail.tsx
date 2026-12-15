@@ -993,6 +993,7 @@ export default function BienDetail() {
                                       note: ech.note ?? undefined,
                                       montantLoyer: ech.montant,
                                       statut: ech.statut,
+                                      frequence: bail.frequencePaiement,
                                       bienTitre: bien.titre ?? undefined,
                                       bienAdresse: [bien.adresse, bien.quartier].filter(Boolean).join(", ") || undefined,
                                       bienVille: bien.ville ?? undefined,
@@ -1001,7 +1002,7 @@ export default function BienDetail() {
                                       proprietaireTelephone: owner.telephone,
                                       locataireNom: `${bail.locataire.prenom} ${bail.locataire.nom}`,
                                       locataireTelephone: bail.locataire.telephone,
-                                    });
+                                    }).catch(() => toast.error("La quittance n'a pas pu être créée. Réessayez."));
                                   }}
                                 >
                                   <Download aria-hidden />

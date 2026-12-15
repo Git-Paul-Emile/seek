@@ -30,6 +30,7 @@ const ROUTE_TITLES: Array<[RegExp, string]> = [
   [/^\/owner\/locataires$/, "Mes locataires · Seek"],
   [/^\/owner\/stats\/vues$/, "Statistiques de vues · Seek"],
   [/^\/owner\/abonnement$/, "Mon abonnement · Seek"],
+  [/^\/owner\/versements$/, "Mes versements · Seek"],
 
   // Locataire auth
   [/^\/locataire\/activer$/, "Activation du compte · Seek"],
@@ -87,6 +88,7 @@ const ROUTE_TITLES: Array<[RegExp, string]> = [
   [/^\/admin\/monetisation\/abonnements$/, "Abonnements · Admin Seek"],
   [/^\/admin\/charges$/, "Charges · Admin Seek"],
   [/^\/admin\/charges\/categories$/, "Catégories de charges · Admin Seek"],
+  [/^\/admin\/versements$/, "Versements des loyers · Admin Seek"],
   [/^\/admin\/monetisation\/mises-en-avant$/, "Mises en avant · Admin Seek"],
 ];
 

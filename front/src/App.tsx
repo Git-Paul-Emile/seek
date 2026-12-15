@@ -39,6 +39,7 @@ const OwnerDashboard = React.lazy(() => import("./pages/owner/Dashboard"));
 const OwnerVerification = React.lazy(() => import("./pages/owner/Verification"));
 const HistoriquePaiements = React.lazy(() => import("./pages/owner/HistoriquePaiements"));
 const OwnerAbonnement = React.lazy(() => import("./pages/owner/Abonnement"));
+const OwnerVersements = React.lazy(() => import("./pages/owner/Versements"));
 const Profile = React.lazy(() => import("./pages/owner/Profile"));
 const BiensList = React.lazy(() => import("./pages/owner/biens/BiensList"));
 const AddBien = React.lazy(() => import("./pages/owner/biens/AddBien"));
@@ -87,6 +88,7 @@ const PlansAbonnementPage = React.lazy(() => import("./pages/admin/monetisation/
 const AbonnementsAdminPage = React.lazy(() => import("./pages/admin/monetisation/AbonnementsAdminPage"));
 const ChargesPage = React.lazy(() => import("./pages/admin/charges/ChargesPage"));
 const CategoriesChargesPage = React.lazy(() => import("./pages/admin/charges/CategoriesChargesPage"));
+const VersementsAdminPage = React.lazy(() => import("./pages/admin/versements/VersementsAdminPage"));
 const ConfigSitePage = React.lazy(() => import("./pages/admin/parametres/ConfigSitePage"));
 const LoyersEnRetardPage = React.lazy(() => import("./pages/owner/LoyersEnRetardPage"));
 const SignalementsAdmin = React.lazy(() => import("./pages/admin/SignalementsAdmin"));
@@ -197,6 +199,7 @@ const App = () => (
                     <Route path="/owner/profile" element={<Profile />} />
                     <Route path="/owner/paiements" element={<HistoriquePaiements />} />
                     <Route path="/owner/abonnement" element={<OwnerAbonnement />} />
+                    <Route path="/owner/versements" element={<OwnerVersements />} />
                     <Route path="/owner/biens" element={<BiensList />} />
                     <Route path="/owner/biens/ajouter" element={<AddBien />} />
                     <Route path="/owner/biens/:id" element={<BienDetail />} />
@@ -268,6 +271,7 @@ const App = () => (
                     <Route path="monetisation/abonnements"    element={<AbonnementsAdminPage />} />
                     <Route path="charges"                     element={<ChargesPage />} />
                     <Route path="charges/categories"          element={<CategoriesChargesPage />} />
+                    <Route path="versements"                  element={<VersementsAdminPage />} />
                     <Route path="parametres/config-site"      element={<ConfigSitePage />} />
                     <Route path="signalements"         element={<SignalementsAdmin />} />
                     <Route path="notifications"         element={<AdminNotificationsPage />} />

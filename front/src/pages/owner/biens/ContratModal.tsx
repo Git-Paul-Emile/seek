@@ -2,8 +2,6 @@ import { useState, useRef, useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Download, FileCheck, FileText, Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import jsPDF from "jspdf";
-import html2canvas from "html2canvas";
 import {
   useContrat,
   useGenererContrat,
@@ -13,7 +11,7 @@ import type { Bail } from "@/api/bail";
 import { Button } from "@/components/ui/button";
 import { SheetDialog } from "@/components/ui/SheetDialog";
 import { StatusBadge, type StatusTone } from "@/components/ui/StatusBadge";
-import { STYLES_TEXTE_RICHE } from "@/lib/stylesTexteRiche";
+import { useDocumentContrat } from "@/components/contrat/useDocumentContrat";
 
 // Contrat de bail en fenêtre large : lecture du contrat généré, téléchargement en PDF, puis
 // validation (création du bail) ou renvoi au locataire (consultation).
@@ -125,27 +123,12 @@ export default function ContratModal({
   };
 
   // ── PDF ───────────────────────────────────────────────────────────────────
-  const pdfRef = useRef<HTMLDivElement>(null);
+  const documentContrat = useDocumentContrat(contenu, titre);
 
   const handleDownloadPdf = async () => {
-    const el = pdfRef.current;
-    if (!el) return;
     try {
       toast.loading("Préparation du PDF…", { id: "pdf" });
-      const canvas = await html2canvas(el, { scale: 2, useCORS: true });
-      const imgData = canvas.toDataURL("image/png");
-      const pdf = new jsPDF("p", "mm", "a4");
-      const pageWidth  = pdf.internal.pageSize.getWidth();
-      const pageHeight = pdf.internal.pageSize.getHeight();
-      const imgHeight  = (canvas.height * pageWidth) / canvas.width;
-
-      let y = 0;
-      while (y < imgHeight) {
-        if (y > 0) pdf.addPage();
-        pdf.addImage(imgData, "PNG", 0, -y, pageWidth, imgHeight);
-        y += pageHeight;
-      }
-      pdf.save(`${titre.replace(/\s+/g, "_")}.pdf`);
+      await documentContrat.telechargerPdf();
       toast.success("PDF téléchargé", { id: "pdf" });
     } catch {
       toast.error("Le PDF n'a pas pu être créé. Réessayez.", { id: "pdf" });
@@ -211,12 +194,7 @@ export default function ContratModal({
           </p>
         </div>
       ) : (
-        // Rendu figé à 700 px de large : c'est cette zone que le PDF capture.
-        <div className="overflow-x-auto pb-2">
-          <div ref={pdfRef} className="w-full min-w-[700px] rounded-control border border-filet bg-white p-8">
-            <div className={`break-words ${STYLES_TEXTE_RICHE}`} dangerouslySetInnerHTML={{ __html: contenu }} />
-          </div>
-        </div>
+        documentContrat.apercu
       )}
     </SheetDialog>
   );

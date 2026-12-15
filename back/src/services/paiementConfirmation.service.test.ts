@@ -25,6 +25,7 @@ let gateway: FakePaymentGateway;
 let repository: FakePaiementRepository;
 let notifications: Array<{ id: string; statut: StatutNotifie }>;
 let quittances: string[];
+let versementsDeclenches: string[];
 let deps: DependancesConfirmationPaiement;
 
 const succes = (paymentId = "pay-1"): PaymentEvent => ({ type: "PAYMENT_SUCCEEDED", paymentId });
@@ -39,6 +40,7 @@ beforeEach(() => {
   repository = new FakePaiementRepository();
   notifications = [];
   quittances = [];
+  versementsDeclenches = [];
   deps = {
     gateway,
     repository,
@@ -46,6 +48,9 @@ beforeEach(() => {
     notifierStatut: (transaction, statut) => notifications.push({ id: transaction.id, statut }),
     genererQuittance: async (echeanceId) => {
       quittances.push(echeanceId);
+    },
+    declencherVersement: async (versementId) => {
+      versementsDeclenches.push(versementId);
     },
   };
   repository.echeances.set("echeance-1", { id: "echeance-1", statut: "EN_ATTENTE", reference: null });
@@ -116,7 +121,7 @@ describe("confirmation d'un paiement de loyer", () => {
     expect(repository.statut(transaction.id)).toBe("CONFIRME");
     expect(repository.anomalie(transaction.id)?.code).toBe("ECHEANCE_DEJA_SOLDEE");
     expect(repository.echeances.get("echeance-1")?.statut).toBe("PAYE");
-    expect(repository.messagesProprietaire[0]?.corps).toContain("remboursé");
+    expect(repository.messagesProprietaire[0]?.corps).toContain("l'équipe Seek s'occupe de le rembourser");
     expect(repository.messagesLocataire).toHaveLength(1);
   });
 });
@@ -420,5 +425,41 @@ describe("confirmation d'un abonnement", () => {
 
     expect(repository.abonnements).toHaveLength(0);
     expect(repository.anomalie(transaction.id)?.code).toBe("METADONNEES_INVALIDES");
+  });
+});
+
+describe("versement du loyer au propriétaire", () => {
+  it("prépare le versement du montant des échéances soldées et le déclenche après la confirmation", async () => {
+    repository.echeances.set("echeance-1", { id: "echeance-1", statut: "EN_ATTENTE", reference: null, montant: 75_000 });
+    const transaction = transactionLiee();
+    gateway.paiementReussi("pay-1", "50000.00");
+
+    await traiterEvenementPaiement(succes(), deps);
+
+    expect(repository.versements).toEqual([
+      expect.objectContaining({ transactionId: transaction.id, proprietaireId: "proprietaire-1", echeanceIds: ["echeance-1"], montant: 75_000 }),
+    ]);
+    expect(versementsDeclenches).toEqual([repository.versements[0]!.id]);
+  });
+
+  it("ne verse rien pour une échéance déjà soldée : le paiement en double reste chez Seek pour être remboursé", async () => {
+    repository.echeances.set("echeance-1", { id: "echeance-1", statut: "PAYE", reference: "ancien" });
+    transactionLiee();
+    gateway.paiementReussi("pay-1", "50000.00");
+
+    await traiterEvenementPaiement(succes(), deps);
+
+    expect(repository.versements).toHaveLength(0);
+    expect(versementsDeclenches).toHaveLength(0);
+  });
+
+  it("ne crée pas un second versement si le même paiement est confirmé deux fois", async () => {
+    transactionLiee();
+    gateway.paiementReussi("pay-1", "50000.00");
+
+    await traiterEvenementPaiement(succes(), deps);
+    await traiterEvenementPaiement(succes(), deps);
+
+    expect(repository.versements).toHaveLength(1);
   });
 });

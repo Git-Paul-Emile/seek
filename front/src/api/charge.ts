@@ -94,6 +94,8 @@ export interface ResumeCharges {
   prochainesEcheances: { horizonJours: number; nombre: number; charges: Charge[] };
   /** Montants réels saisis. */
   ponctuelles: { moisEnCours: number; anneeEnCours: number; nombreAnnee: number };
+  /** Frais d'envoi des loyers payés par Seek : montants réels, et estimation mensuelle comptée dans les totaux. */
+  fraisVersements: { moisEnCours: number; anneeEnCours: number; estimationMensuelle: number };
 }
 
 export interface FiltresCharges {

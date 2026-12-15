@@ -705,6 +705,8 @@ model Proprietaire {
   transactions          Transaction[]
   verification          VerificationDocuments?
   abonnements           AbonnementProprietaire[]
+  compteVersement       CompteVersement?
+  versementsLoyer       VersementLoyer[]
 }
 
 model MessageInterne {
@@ -912,6 +914,8 @@ model ConfigMonetisation {
   quotaAnnoncesGratuites Int @default(3)
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
+  /// Coupé, les loyers encaissés restent « à verser » : aucun envoi d'argent vers les propriétaires.
+  versementsAutomatiques Boolean @default(false)
 }
 
 model ConfigSite {
@@ -1355,4 +1359,82 @@ model ChargeRappel {
   charge    Charge   @relation(fields: [chargeId], references: [id], onDelete: Cascade)
 
   @@unique([chargeId, echeance, joursAvant])
+}
+
+// ─── Versement des loyers aux propriétaires ───────────────────────────────────
+
+/// Numéro Mobile Money où le propriétaire reçoit ses loyers, vérifié par un code SMS.
+model CompteVersement {
+  id             String       @id @default(uuid())
+  proprietaireId String       @unique
+  /// Code du réseau chez le prestataire de paiement (ex. wave_sn).
+  reseau         String
+  reseauNom      String
+  /// Pays ISO2 du numéro.
+  pays           String
+  /// Numéro national, sans indicatif.
+  numero         String
+  verifieLe      DateTime
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  proprietaire   Proprietaire @relation(fields: [proprietaireId], references: [id], onDelete: Cascade)
+}
+
+/// Code SMS en attente pour un nouveau numéro de versement : un seul par propriétaire, jamais stocké en clair.
+model VerificationCompteVersement {
+  id             String   @id @default(uuid())
+  proprietaireId String   @unique
+  reseau         String
+  reseauNom      String
+  pays           String
+  numero         String
+  codeHash       String
+  expireLe       DateTime
+  tentatives     Int      @default(0)
+  envoyeLe       DateTime @default(now())
+}
+
+/// A_VERSER : à envoyer (ou à renvoyer). EN_COURS : envoyé, en attente du résultat. VERSE : reçu. ECHEC : refusé, à relancer.
+enum StatutVersement {
+  A_VERSER
+  EN_COURS
+  VERSE
+  ECHEC
+}
+
+/// Loyer encaissé par Seek et dû au propriétaire. Un versement par paiement de locataire confirmé.
+/// Le propriétaire reçoit le montant exact des échéances soldées : les frais d'envoi sont payés par Seek.
+model VersementLoyer {
+  id              String          @id @default(uuid())
+  proprietaireId  String
+  /// Paiement du locataire qui a soldé les échéances : un seul versement par paiement.
+  transactionId   String          @unique
+  bailId          String?
+  bienId          String?
+  echeanceIds     String[]
+  montant         Int
+  devise          String
+  statut          StatutVersement @default(A_VERSER)
+  /// Incrémentée à chaque relance manuelle : nouvelle clé d'idempotence, donc nouvel envoi.
+  generation      Int             @default(1)
+  tentatives      Int             @default(0)
+  prochainEssaiLe DateTime?
+  derniereErreur  String?
+  /// Destinataire au moment de l'envoi.
+  reseau          String?
+  numero          String?
+  payoutId        String?         @unique
+  envoyeLe        DateTime?
+  montantDebite   Int?
+  montantRecu     Int?
+  /// Frais d'envoi payés par Seek, connus une fois le versement confirmé.
+  fraisSeek       Int?
+  verseLe         DateTime?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  proprietaire    Proprietaire    @relation(fields: [proprietaireId], references: [id], onDelete: Restrict)
+
+  @@index([statut, prochainEssaiLe])
+  @@index([proprietaireId, createdAt])
+  @@index([verseLe])
 }

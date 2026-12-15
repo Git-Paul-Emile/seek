@@ -30,6 +30,7 @@ import { ComptePublicSeeder } from './seeders/comptePublic.seeder.js';
 import { EngagementSeeder } from './seeders/engagement.seeder.js';
 import { BailInvitationSeeder } from './seeders/bailInvitation.seeder.js';
 import { BailLocationSeeder } from './seeders/bailLocation.seeder.js';
+import { VersementSeeder } from './seeders/versement.seeder.js';
 import { PromotionHistorySeeder } from './seeders/promotionHistory.seeder.js';
 import { MessagingSeeder } from './seeders/messaging.seeder.js';
 import { SessionArtifactsSeeder } from './seeders/sessionArtifacts.seeder.js';
@@ -65,7 +66,8 @@ dotenv.config();
  * 23.  ComptePublic     (dépend de Locataire, Proprietaire)
  * 24.  Engagement       (Favori, VueBien, Signalement, Alerte — dépend de ComptePublic, Bien)
  * 25.  BailInvitation   (dépend de Proprietaire, Bien, Locataire)
- * 26.  BailLocation     (bail + contrat + échéancier + caution — dépend de Proprietaire, Bien, Locataire, ModeleContrat)
+ * 26.  BailLocation     (bail + contrat + échéancier + caution — dépend de Proprietaire, Bien, Locataire)
+ *      Versement        (numéros de réception et versements des loyers encaissés par SasPay — dépend de BailLocation)
  * 27.  PromotionHistory (dépend de Bien premium, FormulePremium)
  * 28.  Messaging        (Notification, MessageInterne, MessageInterneLocataire)
  * 29.  SessionArtifacts (jetons factices — dépend de Admin, Proprietaire, Locataire, ComptePublic)
@@ -101,6 +103,7 @@ const SEEDERS: readonly Seeder[] = [
   new EngagementSeeder(),
   new BailInvitationSeeder(),
   new BailLocationSeeder(),
+  new VersementSeeder(),
   new PromotionHistorySeeder(),
   new MessagingSeeder(),
   new SessionArtifactsSeeder(),

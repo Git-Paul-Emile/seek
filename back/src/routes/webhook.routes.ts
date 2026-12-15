@@ -1,6 +1,7 @@
 import { Router, type Request, type Response } from "express";
 import { getPaymentGateway } from "../services/payment/index.js";
 import { PaiementNonFinaliseError, traiterEvenementPaiement } from "../services/paiementConfirmation.service.js";
+import { traiterEvenementVersement } from "../services/versementLoyer.service.js";
 import { signalerErreur } from "../utils/monitoring.js";
 import { verificationService } from "../services/verification.service.js";
 import { verifierWebhookDidit } from "../services/didit.service.js";
@@ -51,7 +52,8 @@ router.post("/saspay", async (req: Request, res: Response): Promise<void> => {
   }
 
   try {
-    await traiterEvenementPaiement(event);
+    // Les événements des versements (payouts) arrivent sur la même URL que ceux des paiements entrants.
+    if (!(await traiterEvenementVersement(event))) await traiterEvenementPaiement(event);
     res.status(200).json({ status: "success" });
   } catch (error) {
     // Un paiement pas encore final est un cas normal : SasPay renverra le webhook.

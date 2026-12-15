@@ -79,6 +79,12 @@ export function IndicateursCharges() {
                 ))}
               </ul>
             )}
+            {data.fraisVersements.anneeEnCours > 0 && (
+              <p className="mt-4 border-t border-filet pt-3 text-body-m text-texte2">
+                Frais de versement des loyers payés cette année : <strong className="text-encre">{formatFcfa(data.fraisVersements.anneeEnCours)}</strong>.
+                Leur moyenne mensuelle est comprise dans les charges estimées.
+              </p>
+            )}
             {data.ponctuelles.nombreAnnee > 0 && (
               <p className="mt-4 border-t border-filet pt-3 text-body-m text-texte2">
                 Dépenses ponctuelles de l'année : <strong className="text-encre">{formatFcfa(data.ponctuelles.anneeEnCours)}</strong>{" "}

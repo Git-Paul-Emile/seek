@@ -129,6 +129,9 @@ export const getLocataireById = async (id: string) => {
   });
 };
 
+export const hasVersementsLoyer = async (proprietaireId: string): Promise<boolean> =>
+  (await prisma.versementLoyer.count({ where: { proprietaireId } })) > 0;
+
 // ─── Supprimer un propriétaire ─────────────────────────────────────────────────
 
 export const supprimerProprietaire = async (id: string) => {

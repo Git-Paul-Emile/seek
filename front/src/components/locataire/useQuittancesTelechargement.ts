@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { toast } from "sonner";
 import { useLocataireAuth } from "@/context/LocataireAuthContext";
 import { useQuittancesLocataire } from "@/hooks/useQuittance";
 import { useProprietaireLocataire } from "@/hooks/useProprietaireLocataire";
@@ -35,6 +36,7 @@ export function useQuittancesTelechargement() {
       note: echeance.note ?? undefined,
       montantLoyer: echeance.montant,
       statut: echeance.statut,
+      frequence: bailEnCours?.frequencePaiement,
       bienTitre: proprietaireData?.bien?.titre ?? bailEnCours?.bien?.titre ?? undefined,
       bienAdresse: proprietaireData?.bien?.adresse ?? undefined,
       bienVille: proprietaireData?.bien?.ville ?? bailEnCours?.bien?.ville ?? undefined,
@@ -50,12 +52,12 @@ export function useQuittancesTelechargement() {
 
   const telecharger = (echeance: Echeance) => {
     const data = construire(echeance);
-    if (data) generateQuittancePDF(data);
+    if (data) generateQuittancePDF(data).catch(() => toast.error("La quittance n'a pas pu être créée. Réessayez."));
   };
 
   const ouvrir = (echeance: Echeance) => {
     const data = construire(echeance);
-    if (data) openQuittancePDF(data);
+    if (data) openQuittancePDF(data).catch(() => toast.error("La quittance n'a pas pu être créée. Réessayez."));
   };
 
   const toutTelecharger = async (echeances: Echeance[]) => {

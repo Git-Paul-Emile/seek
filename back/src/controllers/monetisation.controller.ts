@@ -21,6 +21,7 @@ const updateConfigSchema = z.object({
     .int()
     .min(0, "Zéro annonce gratuite au minimum")
     .max(1000),
+  versementsAutomatiques: z.boolean({ error: "versementsAutomatiques doit valoir true ou false" }),
 });
 
 export const updateConfigHandler = async (req: Request, res: Response) => {

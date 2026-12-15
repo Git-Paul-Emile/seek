@@ -3,6 +3,7 @@ import { prisma } from "../config/database.js";
 import { AppError } from "../utils/AppError.js";
 import { ecartJours, jourLocal, jourVersDate } from "../utils/fuseauHoraire.js";
 import { PERIODES_PAR_AN, diviserArrondi, equivalentAnnuel, equivalents, estActiveLe, totaux, type ChargeCalcul } from "./calculCharges.js";
+import { getFraisVersements } from "./versementLoyer.service.js";
 import type { Prisma } from "../generated/prisma/client.js";
 import type { ActionHistoriqueCharge } from "../generated/prisma/enums.js";
 import type { CategorieChargeInput, ChargeInput, ListeChargesInput } from "../validators/charge.validator.js";
@@ -200,13 +201,21 @@ const bornes = (jour: string) => {
   return { debutMois: `${annee}-${mois}-01`, debutAnnee: `${annee}-01-01`, finAnnee: `${annee}-12-31` };
 };
 
+/** Ligne de la répartition qui porte les frais d'envoi des loyers aux propriétaires, payés par Seek. */
+export const CATEGORIE_FRAIS_VERSEMENTS = { id: "frais-versements", nom: "Frais de versement des loyers" } as const;
+
 /**
  * Indicateurs des charges : totaux estimés des charges actives sur chaque période, répartition
  * par catégorie, prochaines échéances et dépenses ponctuelles (montants réels saisis).
+ * Les frais de versement des loyers, payés par Seek, entrent dans les totaux par leur estimation
+ * mensuelle (moyenne des 90 derniers jours) ; leurs montants réels sont donnés à part.
  */
 export const getResumeCharges = async () => {
   const aujourdhui = jourLocal();
-  const charges = await prisma.charge.findMany({ include: INCLURE_CATEGORIE });
+  const [charges, fraisVersements] = await Promise.all([
+    prisma.charge.findMany({ include: INCLURE_CATEGORIE }),
+    getFraisVersements(),
+  ]);
   const recurrentes = charges.filter((c) => c.periodicite !== "PONCTUELLE");
   const actives = recurrentes.filter((c) => estActiveLe(pourCalcul(c), aujourdhui));
 
@@ -218,7 +227,19 @@ export const getResumeCharges = async () => {
     ligne.nombre += 1;
     parCategorie.set(charge.categorie.id, ligne);
   }
-  const { annuelExact, parPeriode } = totaux(actives.map(pourCalcul), aujourdhui);
+  if (fraisVersements.estimationMensuelle > 0) {
+    parCategorie.set(CATEGORIE_FRAIS_VERSEMENTS.id, {
+      categorie: { ...CATEGORIE_FRAIS_VERSEMENTS },
+      annuel: fraisVersements.estimationMensuelle * PERIODES_PAR_AN.MOIS,
+      nombre: 0,
+    });
+  }
+  const annuelCharges = totaux(actives.map(pourCalcul), aujourdhui).annuelExact;
+  const annuelExact = annuelCharges + fraisVersements.estimationMensuelle * PERIODES_PAR_AN.MOIS;
+  const parPeriode = {} as Record<keyof typeof PERIODES_PAR_AN, number>;
+  for (const periode of Object.keys(PERIODES_PAR_AN) as (keyof typeof PERIODES_PAR_AN)[]) {
+    parPeriode[periode] = diviserArrondi(annuelExact, PERIODES_PAR_AN[periode]);
+  }
   const repartition = [...parCategorie.values()]
     .map((ligne) => ({
       categorie: ligne.categorie,
@@ -253,6 +274,8 @@ export const getResumeCharges = async () => {
       anneeEnCours: ponctuellesAnnee.reduce((s, c) => s + c.montant, 0),
       nombreAnnee: ponctuellesAnnee.length,
     },
+    /** Frais réellement payés par Seek pour envoyer les loyers, et estimation mensuelle comptée dans les totaux. */
+    fraisVersements,
   };
 };
 

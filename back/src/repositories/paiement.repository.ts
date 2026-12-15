@@ -107,6 +107,15 @@ export interface ActivationAbonnement {
   dateFin: Date;
 }
 
+export interface NouveauVersementLoyer {
+  transactionId: string;
+  proprietaireId: string;
+  bailId: string | null;
+  bienId: string | null;
+  echeanceIds: string[];
+  devise: string;
+}
+
 export interface ConfirmationPaiement {
   id: string;
   statutsAcceptes: StatutPaiement[];
@@ -133,6 +142,11 @@ export interface PaiementTransactionScope {
   /** Fin du dernier abonnement de ce plan encore en cours à cette date, pour prolonger plutôt que superposer. */
   finAbonnementEnCours(params: { proprietaireId: string; planId: string; date: Date }): Promise<Date | null>;
   activerAbonnement(activation: ActivationAbonnement): Promise<void>;
+  /**
+   * Prépare le versement au propriétaire du montant exact des échéances soldées par ce paiement.
+   * Un seul versement par paiement : retourne null s'il existe déjà.
+   */
+  creerVersementLoyer(versement: NouveauVersementLoyer): Promise<{ id: string; montant: number } | null>;
   signalerAnomalie(id: string, anomalie: AnomaliePaiement): Promise<void>;
 }
 
@@ -287,6 +301,16 @@ const creerScope = (tx: Prisma.TransactionClient): PaiementTransactionScope => (
 
   async activerAbonnement(activation) {
     await tx.abonnementProprietaire.create({ data: activation });
+  },
+
+  async creerVersementLoyer(versement) {
+    const existant = await tx.versementLoyer.findUnique({ where: { transactionId: versement.transactionId }, select: { id: true } });
+    if (existant) return null;
+    const somme = await tx.echeancierLoyer.aggregate({ where: { id: { in: versement.echeanceIds } }, _sum: { montant: true } });
+    const montant = somme._sum.montant ?? 0;
+    if (montant <= 0) return null;
+    const cree = await tx.versementLoyer.create({ data: { ...versement, montant }, select: { id: true, montant: true } });
+    return cree;
   },
 
   async signalerAnomalie(id, anomalie) {

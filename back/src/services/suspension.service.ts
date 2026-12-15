@@ -132,6 +132,14 @@ export const supprimerProprietaire = async (id: string): Promise<void> => {
     );
   }
 
+  // Les versements de loyers sont des mouvements d'argent : leur historique doit être conservé.
+  if (await SuspensionRepo.hasVersementsLoyer(id)) {
+    throw new AppError(
+      "Ce propriétaire a des versements de loyers enregistrés. Pour des raisons comptables, les données doivent être conservées. Utilisez la suspension au lieu de la suppression.",
+      StatusCodes.CONFLICT
+    );
+  }
+
   await SuspensionRepo.supprimerProprietaire(id);
 };
 
